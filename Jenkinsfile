@@ -86,31 +86,9 @@ pipeline {
             }
         }
     }
-    post {
-        fixed {
-            script {
-                BRANCH = "${env.GIT_BRANCH}".trim()
-                if (BRANCH.equals("master") || BRANCH.startsWith("rel-")) {
-                    slackSend color: 'good', message: "${env.JOB_NAME} - #${env.BUILD_NUMBER} Back to normal"
-                }
-            }
-        }
-        // No deploy is triggered on purpose. OpenLMIS-3.x-deploy-to-test removes every
-        // container and image before recreating, taking the whole test environment
-        // down for a full re-pull, so it is run deliberately rather than on merge. It
-        // pulls every service at the version pinned in test_env/.env, ours included.
-    }
 }
 
 def notifyAfterFailure() {
-    messageColor = 'danger'
-    if (currentBuild.result == 'UNSTABLE') {
-        messageColor = 'warning'
-    }
-    BRANCH = "${env.GIT_BRANCH}".trim()
-    if (BRANCH.equals("master") || BRANCH.startsWith("rel-")) {
-        slackSend color: "${messageColor}", message: "${env.JOB_NAME} - #${env.BUILD_NUMBER} ${env.STAGE_NAME} ${currentBuild.result} (<${env.BUILD_URL}|Open>)"
-    }
     emailext subject: "${env.JOB_NAME} - #${env.BUILD_NUMBER} ${env.STAGE_NAME} ${currentBuild.result}",
         body: """<p>${env.JOB_NAME} - #${env.BUILD_NUMBER} ${env.STAGE_NAME} ${currentBuild.result}</p><p>Check console <a href="${env.BUILD_URL}">output</a> to view the results.</p>""",
         recipientProviders: [[$class: 'CulpritsRecipientProvider'], [$class: 'DevelopersRecipientProvider']]
