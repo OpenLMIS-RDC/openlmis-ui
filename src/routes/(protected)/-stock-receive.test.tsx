@@ -50,6 +50,7 @@ vi.mock('@/components/app-shell/app-shell-skeleton', () => ({
 
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
 vi.mock('@/features/reference-data/api/api', () => ({
+  fetchTradeItemsByIds: async () => [],
   fetchReasons: vi.fn(),
   storedTimeZone: () => 'UTC',
   fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
@@ -281,6 +282,8 @@ async function pickProduct(user: ReturnType<typeof userEvent.setup>) {
 async function submitLine(user: ReturnType<typeof userEvent.setup>) {
   await user.click(document.getElementById('lines[0].counterparty') as HTMLElement);
   await user.click(await screen.findByRole('option', { name: 'Ntcheu District Warehouse' }));
+  await user.click(document.getElementById('lines[0].reasonId') as HTMLElement);
+  await user.click(await screen.findByRole('option', { name: 'Replenishment' }));
   fireEvent.change(document.querySelector('[name="lines[0].quantity.doses"]') as HTMLInputElement, {
     target: { value: '2' },
   });
@@ -304,13 +307,24 @@ describe('Receive new lots', () => {
 
   it('submits a new lot through the device queue', async () => {
     vi.mocked(fetchPermissionStrings).mockResolvedValue([...grants, 'LOTS_MANAGE']);
+    vi.mocked(fetchValidReasons).mockResolvedValue([
+      {
+        hidden: false,
+        reason: {
+          id: 'replenishment',
+          name: 'Replenishment',
+          reasonCategory: 'TRANSFER',
+          reasonType: 'CREDIT',
+          isFreeTextAllowed: false,
+          tags: [],
+        },
+      },
+    ]);
     const user = userEvent.setup();
     renderRoute(`${PICKER}/${FP}`);
     await pickProduct(user);
-    await user.click(await screen.findByRole('combobox', { name: 'stock-events.lot-code' }));
-    await user.click(await screen.findByRole('option', { name: 'stock-events.add-new-lot' }));
     await user.type(
-      screen.getByRole('textbox', { name: 'stock-events.new-lot-code' }),
+      await screen.findByRole('textbox', { name: 'stock-events.new-lot-code' }),
       'NEW-1{Enter}',
     );
     await submitLine(user);
@@ -318,6 +332,7 @@ describe('Receive new lots', () => {
     expect(vi.mocked(waitForStockEventReceipt).mock.calls[0][0].payload.lineItems[0]).toMatchObject(
       {
         lot: { lotCode: 'NEW-1' },
+        reasonId: 'replenishment',
       },
     );
     expect(

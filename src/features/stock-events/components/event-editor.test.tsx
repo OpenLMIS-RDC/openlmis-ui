@@ -1448,7 +1448,8 @@ describe('Issue editor', () => {
 
   it('marks Issue To and the pager on later pages after a failed Submit', async () => {
     const { user } = issueSetup();
-    await add(user, 'OTHER');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Add' }));
     act(() => {
       for (let index = 0; index < 10; index++)
         fireEvent.click(screen.getByRole('button', { name: 'Add' }));

@@ -51,6 +51,7 @@ vi.mock('@/components/app-shell/app-shell-skeleton', () => ({
 
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
 vi.mock('@/features/reference-data/api/api', () => ({
+  fetchTradeItemsByIds: async () => [],
   fetchReasons: vi.fn(),
   fetchFacility: vi.fn(),
   fetchLotsByIds: vi.fn(),
@@ -113,6 +114,7 @@ const HOME = 'e6799d64-d10d-4011-b8c2-0e4d4a3f65ce';
 const FP = 'dce17f2e-af3e-40ad-8e00-3496adef44c3';
 const EM = '10845cb9-d365-4aaa-badd-b4fa39c6a26a';
 const PICKER = '/stock-management/issue';
+const LOT = { id: 'lot', lotCode: 'LOT-1', expirationDate: null, tradeItemId: 'trade' };
 const grants = [`STOCK_ADJUST|${HOME}|${FP}`, `STOCK_ADJUST|${HOME}|${EM}`];
 const programs = [
   { id: FP, code: 'PRG001', name: 'Family Planning', active: true },
@@ -271,7 +273,7 @@ it('adds lines without rerunning the editor loader', async () => {
     {
       stockOnHand: 50,
       orderable: { id: 'product', productCode: 'C1', fullProductName: 'Aspirin', netContent: 16 },
-      lot: null,
+      lot: LOT,
     },
   ]);
   const options = EditorRoute.options as { loader: (...args: never[]) => unknown };
@@ -309,7 +311,20 @@ describe('Issue report after submit', () => {
       {
         stockOnHand: 50,
         orderable: { id: 'product', productCode: 'C1', fullProductName: 'Aspirin', netContent: 16 },
-        lot: null,
+        lot: LOT,
+      },
+    ]);
+    vi.mocked(fetchValidReasons).mockResolvedValue([
+      {
+        hidden: false,
+        reason: {
+          id: 'distribution',
+          name: 'Distribution',
+          reasonCategory: 'TRANSFER',
+          reasonType: 'DEBIT',
+          isFreeTextAllowed: false,
+          tags: [],
+        },
       },
     ]);
     vi.mocked(fetchStockEventReport).mockResolvedValue(new Blob(['report']));
@@ -322,6 +337,8 @@ describe('Issue report after submit', () => {
     const destination = document.getElementById('lines[0].counterparty') as HTMLElement;
     await user.click(destination);
     await user.click(await screen.findByRole('option', { name: 'CHW' }));
+    await user.click(document.getElementById('lines[0].reasonId') as HTMLElement);
+    await user.click(await screen.findByRole('option', { name: 'Distribution' }));
     fireEvent.change(
       document.querySelector('[name="lines[0].quantity.doses"]') as HTMLInputElement,
       { target: { value: '2' } },

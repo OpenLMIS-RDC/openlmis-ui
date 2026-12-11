@@ -49,6 +49,7 @@ import {
 } from '@/features/stock-events/api/api';
 import { EVENT_KINDS } from '@/features/stock-events/lib/event-kinds';
 import { stockEventSearchSchema } from '@/features/stock-events/lib/event-search';
+import { getLocalDb, LOCAL_TABLES } from '@/integrations/local-db';
 import { Route as ProtectedRoute } from '@/routes/(protected)/_protected';
 import { Route as AdjustmentPickerRoute } from '@/routes/(protected)/_protected.stock-management.adjustments';
 import { Route as AdjustmentEditorRoute } from '@/routes/(protected)/_protected.stock-management.adjustments_.$programId';
@@ -79,6 +80,7 @@ vi.mock('@/components/app-shell/app-shell-skeleton', () => ({
 
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
 vi.mock('@/features/reference-data/api/api', () => ({
+  fetchTradeItemsByIds: async () => [],
   storedTimeZone: () => 'UTC',
   fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
   fetchReasons: vi.fn(),
@@ -130,7 +132,14 @@ const USER = 'a337ec45-31a0-4f2b-9b2e-a105c4b669bb';
 const HOME = 'e6799d64-d10d-4011-b8c2-0e4d4a3f65ce';
 const FP = 'dce17f2e-af3e-40ad-8e00-3496adef44c3';
 const EM = '10845cb9-d365-4aaa-badd-b4fa39c6a26a';
-const ASPIRIN = { id: 'product', productCode: 'C1', fullProductName: 'Aspirin', netContent: 16 };
+const ASPIRIN = {
+  id: 'product',
+  productCode: 'C1',
+  fullProductName: 'Aspirin',
+  netContent: 16,
+  identifiers: { tradeItem: 'trade' },
+};
+const LOT = { id: 'lot', lotCode: 'LOT-1', expirationDate: null, tradeItemId: 'trade' };
 const KINDS = {
   adjustments: {
     eventKind: 'adjustment',
@@ -320,7 +329,8 @@ describe.each(Object.keys(KINDS) as (keyof typeof KINDS)[])('%s', (kind) => {
       const user = userEvent.setup();
       const { router } = renderRoute();
 
-      const table = await screen.findByRole('table');
+      await screen.findByText('Essential Meds');
+      const table = screen.getByRole('table');
       expect(
         within(table)
           .getAllByRole('row')
@@ -408,12 +418,14 @@ describe.each(Object.keys(KINDS) as (keyof typeof KINDS)[])('%s', (kind) => {
 
   if (kind === 'adjustments') {
     it('queues with a signature and lands on Stock On Hand without offering print', async () => {
+      await getLocalDb().table(LOCAL_TABLES.stockEventDrafts).clear();
+      await getLocalDb().table(LOCAL_TABLES.stockEventQueue).clear();
       vi.mocked(fetchPermissionStrings).mockResolvedValue([
         ...grants,
         `STOCK_CARDS_VIEW|${HOME}|${FP}`,
       ]);
       vi.mocked(fetchEventStockCards).mockResolvedValue([
-        { stockOnHand: 50, orderable: ASPIRIN, lot: null },
+        { stockOnHand: 50, orderable: ASPIRIN, lot: LOT },
       ]);
       vi.mocked(fetchValidReasons).mockResolvedValue([
         {
@@ -432,9 +444,10 @@ describe.each(Object.keys(KINDS) as (keyof typeof KINDS)[])('%s', (kind) => {
       vi.mocked(submitStockEvent).mockResolvedValue('event-id');
       const user = userEvent.setup();
       const { router } = renderRoute(`${PICKER}/${FP}`);
-      const add = await screen.findByRole('button', { name: 'stock-events.add' });
-      await waitFor(() => expect(add).toBeEnabled());
-      await user.click(add);
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'stock-events.add' })).toBeEnabled(),
+      );
+      await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
       await user.click(screen.getByRole('combobox', { name: 'stock-events.field-of' }));
       await user.click(await screen.findByRole('option', { name: 'Lost' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'stock-events.field-of' }), {
@@ -535,19 +548,29 @@ describe.each(Object.keys(KINDS) as (keyof typeof KINDS)[])('%s', (kind) => {
     });
 
     it('removes old lines while new rights are pending and loads a fresh draft for the same facility', async () => {
+      await getLocalDb().table(LOCAL_TABLES.stockEventDrafts).clear();
       const rights = [...grants, `STOCK_CARDS_VIEW|${HOME}|${FP}`];
       vi.mocked(fetchPermissionStrings).mockResolvedValue(rights);
       vi.mocked(fetchEventStockCards).mockResolvedValue([
         {
           stockOnHand: 50,
           orderable: ASPIRIN,
-          lot: null,
+          lot: LOT,
         },
       ]);
+      vi.mocked(fetchLotsByTradeItems).mockResolvedValue([LOT]);
       const user = userEvent.setup();
       renderRoute(`${PICKER}/${FP}`);
-      await user.click(await screen.findByRole('combobox', { name: 'stock-events.product' }));
-      await user.click(await screen.findByRole('option', { name: 'Aspirin' }));
+      if (products === 'approved-products') {
+        await waitFor(() =>
+          expect(screen.getByRole('combobox', { name: 'stock-events.product' })).toBeEnabled(),
+        );
+        await user.click(screen.getByRole('combobox', { name: 'stock-events.product' }));
+        await user.click(await screen.findByRole('option', { name: 'Aspirin' }));
+      }
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'stock-events.add' })).toBeEnabled(),
+      );
       await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
       const quantity = screen.getByRole('textbox', { name: 'stock-events.field-of' });
       expect(quantity).toBeInTheDocument();
@@ -841,7 +864,7 @@ describe('Unpack policies', () => {
       children: [{ orderable: { id: 'gloves' }, quantity: 2 }],
     };
     vi.mocked(fetchEventStockCards).mockResolvedValue([
-      { stockOnHand: 50, orderable: kit, lot: null },
+      { stockOnHand: 50, orderable: kit, lot: LOT },
     ]);
     vi.mocked(fetchOrderablesByIds).mockResolvedValue([kit]);
     vi.mocked(fetchReasons).mockResolvedValue([
