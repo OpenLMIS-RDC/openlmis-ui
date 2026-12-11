@@ -233,7 +233,7 @@ export const EVENT_KINDS = {
       refused: 'stock-issue.print-refused',
     },
     counterparty: 'destination',
-    reasonRequired: false,
+    reasonRequired: true,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'TRANSFER', 'DEBIT'),
     stockOnHandCap: 'always',
@@ -288,7 +288,7 @@ export const EVENT_KINDS = {
       refused: 'stock-receive.print-refused',
     },
     counterparty: 'source',
-    reasonRequired: false,
+    reasonRequired: true,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'TRANSFER', 'CREDIT'),
     stockOnHandCap: 'never',
