@@ -27,17 +27,15 @@ it('preserves date-only shipments and ignores unavailable dates', () => {
   expect(podShippedDay('unavailable', timeZone)).toBeUndefined();
 });
 
-it('converts only lot quantities with known packs and net content, including zero', () => {
-  const lot = { id: 'lot' };
-  expect(shippedDoses({ lot, quantityShipped: 3 }, 12)).toBe(36);
-  expect(shippedDoses({ lot, quantityShipped: 0 }, 12)).toBe(0);
-  expect(shippedDoses({ lot, quantityShipped: 3 }, 0)).toBe(0);
-  expect(shippedDoses({ lot, quantityShipped: 0 }, undefined)).toBeNull();
-  expect(shippedDoses({ lot, quantityShipped: null }, 12)).toBeNull();
-  expect(shippedDoses({ quantityShipped: 3 }, 12)).toBeNull();
+it('converts known packs and net content to doses, including zero', () => {
+  expect(shippedDoses(3, 12)).toBe(36);
+  expect(shippedDoses(0, 12)).toBe(0);
+  expect(shippedDoses(3, 0)).toBe(0);
+  expect(shippedDoses(0, undefined)).toBeNull();
+  expect(shippedDoses(null, 12)).toBeNull();
 });
 
-it('uses each shipped lot’s orderable version even when the lots share a product group', () => {
+it('uses each shipped line’s orderable version, including a line without a lot', () => {
   const product = (versionNumber: number, netContent: number) => ({
     id: 'product',
     meta: { versionNumber },
@@ -46,7 +44,7 @@ it('uses each shipped lot’s orderable version even when the lots share a produ
   const lines = [1, 2].map((versionNumber) => ({
     id: String(versionNumber),
     orderable: { id: 'product', versionNumber },
-    lot: { id: String(versionNumber) },
+    lot: versionNumber === 1 ? { id: 'lot' } : null,
     quantityAccepted: null,
     quantityRejected: null,
     vvmStatus: null,

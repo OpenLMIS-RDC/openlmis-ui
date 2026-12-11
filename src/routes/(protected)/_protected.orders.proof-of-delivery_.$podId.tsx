@@ -40,7 +40,6 @@ import { PodEditor } from '@/features/orders/components/pod-editor';
 import { PodGridSkeleton } from '@/features/orders/components/pod-grid';
 import { orderReturnTarget } from '@/features/orders/lib/order-return';
 import { deploymentTimeZoneOptions } from '@/features/reference-data/api/queries';
-import { useDeploymentTimeZone } from '@/hooks/use-deployment-time-zone';
 import { isNotFound } from '@/lib/http';
 import { hasProgramGrant } from '@/lib/permissions';
 import { RIGHTS } from '@/lib/rights';
@@ -96,7 +95,7 @@ function PodContent() {
       facilityType: pod.shipment.order.facility.type.id,
     }),
   );
-  const timeZone = useDeploymentTimeZone();
+  const { data: timeZone } = useSuspenseQuery(deploymentTimeZoneOptions());
   const navigate = useNavigate();
   const state = useRouterState({ select: (router) => router.location.state });
   return (
@@ -113,7 +112,7 @@ function PodContent() {
         pod.shipment.order.receivingFacility?.id ?? '',
         pod.shipment.order.program.id,
       )}
-      timeZone={timeZone}
+      timeZone={timeZone.zone}
       onCancel={() =>
         void navigate(orderReturnTarget(state, { to: '/orders/proof-of-delivery', search: {} }))
       }

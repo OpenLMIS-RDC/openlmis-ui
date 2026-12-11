@@ -1,7 +1,7 @@
 import { useStore } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { ClipboardCheckIcon, PrinterIcon } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useDeviceWork } from '@/components/app-shell/device-work';
@@ -110,10 +110,15 @@ export function PodEditor({
   const editable = canEdit && pod.status === 'INITIATED';
   const order = pod.shipment.order;
   const shippedDay = podShippedDay(pod.shipment.shippedDate, timeZone);
-  const shippedDate = formatDateText(shippedDay ?? '', useDateFormat(), 'civil');
+  const dateFormat = useDateFormat();
   const formatError = useFormatError();
-  const formatDateError = (key: string) =>
-    key === POD_ERRORS.beforeShipment ? t(key, { date: shippedDate }) : formatError(key);
+  const formatDateError = useCallback(
+    (key: string) =>
+      key === POD_ERRORS.beforeShipment
+        ? t(key, { date: formatDateText(shippedDay ?? '', dateFormat, 'civil') })
+        : formatError(key),
+    [dateFormat, formatError, shippedDay, t],
+  );
   const groups = useMemo(
     () =>
       groupPodLines(
@@ -292,7 +297,7 @@ export function PodEditor({
                   </RecordSummaryField>
                   {shippedDay && (
                     <RecordSummaryField label={t('orders.pod.shipped-date')}>
-                      {shippedDate}
+                      {formatDateValue(shippedDay, i18n.language)}
                     </RecordSummaryField>
                   )}
                   <RecordSummaryField label={t('orders.pod.reporting-period')}>

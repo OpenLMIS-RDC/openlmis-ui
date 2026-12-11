@@ -9,7 +9,7 @@ import {
   type ShipmentLine,
   validateShipmentFill,
 } from '@/features/orders/lib/shipment-lines';
-import { groupQuantities } from '@/features/orders/lib/shipment-quantities';
+import { groupQuantities, lineQuantities } from '@/features/orders/lib/shipment-quantities';
 import type { Order } from '@/features/orders/lib/types';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { vvmStages } from '@/lib/vvm';
@@ -90,13 +90,24 @@ export function useShipmentRow(props: ShipmentGridProps, row: ShipmentDisplayRow
   );
   const line = row.line;
   const fill = line ? (values[shipmentFieldKey(line.key)]?.fill ?? '') : '';
-  const quantity = groupQuantities(
-    selectedLines.map((item) => ({
-      stockOnHand: item.stockOnHand,
-      fill: numericFill(values[shipmentFieldKey(item.key)]?.fill ?? ''),
-      netContent: item.product.netContent,
-    })),
-  );
+  const quantity = row.group
+    ? groupQuantities(
+        row.ordered ?? 0,
+        selectedLines.map((item) => ({
+          stockOnHand: item.stockOnHand,
+          fill: numericFill(values[shipmentFieldKey(item.key)]?.fill ?? ''),
+          netContent: item.product.netContent,
+        })),
+        row.group.product.netContent,
+        'PACKS',
+      )
+    : lineQuantities(
+        row.ordered ?? 0,
+        line?.stockOnHand ?? 0,
+        numericFill(fill),
+        line?.product.netContent,
+        'PACKS',
+      );
   const product = line?.product ?? row.group?.product;
   const display: Record<(typeof SHIPMENT_COLUMNS)[number], ReactNode> = {
     'product-code': row.hideProduct ? null : product?.productCode,
@@ -106,7 +117,7 @@ export function useShipmentRow(props: ShipmentGridProps, row: ShipmentDisplayRow
       ? (vvmStages(t).find((stage) => stage.value === line.vvmStatus)?.label ?? line.vvmStatus)
       : null,
     expiry: formatDateValue(line?.lot?.expirationDate ?? '', i18n.language),
-    ordered: row.ordered,
+    ordered: row.ordered == null ? null : quantity.ordered,
     'ordered-doses': row.orderedDoses,
     fill: quantity.fill,
     available: quantity.available,

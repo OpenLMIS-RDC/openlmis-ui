@@ -60,6 +60,17 @@ export function RequisitionHeader({ record }: { record: RequisitionRecord }) {
               {orEmpty(zone.name)}
             </RecordSummaryField>
           )}
+          <RecordSummaryField label={t('requisitions.requisition.created-at')}>
+            {orEmpty(timestamp(record.createdDate))}
+          </RecordSummaryField>
+          {latest && (
+            <RecordSummaryField label={t('requisitions.requisition.latest-status-change')}>
+              {t('requisitions.requisition.status-with-date', {
+                status: t(REQUISITION_STATUS[latest.status].labelKey),
+                date: timestamp(latest.changeDate),
+              })}
+            </RecordSummaryField>
+          )}
           <RecordSummaryField label={t('requisitions.requisition.period')}>
             {t('requisitions.requisition.period-range', {
               start: formatDateValue(period.startDate, i18n.language),
@@ -71,17 +82,6 @@ export function RequisitionHeader({ record }: { record: RequisitionRecord }) {
               {formatDateValue(record.datePhysicalStockCountCompleted, i18n.language)}
             </RecordSummaryField>
           )}
-          <RecordSummaryField label={t('requisitions.requisition.created-at')}>
-            {orEmpty(timestamp(record.createdDate))}
-          </RecordSummaryField>
-          <RecordSummaryField label={t('requisitions.requisition.latest-status-change')}>
-            {latest
-              ? t('requisitions.requisition.status-with-date', {
-                  status: t(REQUISITION_STATUS[latest.status].labelKey),
-                  date: timestamp(latest.changeDate),
-                })
-              : orEmpty(null)}
-          </RecordSummaryField>
           <RecordSummaryField label={t('requisitions.requisition.status')}>
             <Badge variant={status.tone}>
               <StatusIcon data-icon="inline-start" />

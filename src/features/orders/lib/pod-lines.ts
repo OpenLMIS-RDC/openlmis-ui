@@ -17,10 +17,10 @@ export function shippedQuantity(line: PodLine, shipmentLines: readonly PodShipme
   );
 }
 export function shippedDoses(
-  { lot, quantityShipped }: Pick<PodGridLine, 'lot' | 'quantityShipped'>,
+  quantityShipped: number | null,
   netContent: number | null | undefined,
 ) {
-  return lot && quantityShipped != null && netContent != null ? quantityShipped * netContent : null;
+  return quantityShipped != null && netContent != null ? quantityShipped * netContent : null;
 }
 export function groupPodLines(
   orderLines: readonly PodOrderLine[],
@@ -66,7 +66,7 @@ export function groupPodLines(
       group.lines.push({
         ...line,
         quantityShipped,
-        quantityShippedInDoses: shippedDoses({ ...line, quantityShipped }, netContent),
+        quantityShippedInDoses: shippedDoses(quantityShipped, netContent),
       });
     }
     return [...groups.values()].sort((a, b) => byName(a.product, b.product));

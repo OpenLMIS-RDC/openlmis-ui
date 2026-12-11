@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +37,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { facilityOptions } from '@/features/reference-data/api/queries';
 import { useSkipWidth } from '@/features/requisitions/components/patients-grid';
 import { DraftComment } from '@/features/requisitions/components/requisition-comment-field';
 import { cardControlWidth } from '@/features/requisitions/components/requisition-edit-cards';
@@ -51,6 +53,7 @@ import {
   parsePatients,
   patientRowLabel,
 } from '@/features/requisitions/lib/patients';
+import { latestStatusChange } from '@/features/requisitions/lib/status-change';
 import {
   columnViewKey,
   defaultRequisitionTab,
@@ -89,17 +92,26 @@ function Block({ size }: { size: string }) {
 
 export function RequisitionHeaderSkeleton({ record }: { record?: RequisitionRecord }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const facility = record
+    ? queryClient.getQueryData(facilityOptions(record.facility.id).queryKey)
+    : undefined;
+  const zone = facility?.geographicZone;
   const fields = [
     'requisitions.requisition.facility',
     'requisitions.requisition.operated-by',
-    'requisitions.requisition.geographic-level',
-    'requisitions.requisition.geographic-zone',
+    ...(!facility || zone?.level?.name
+      ? (['requisitions.requisition.geographic-level'] as const)
+      : []),
+    ...(!facility || zone ? (['requisitions.requisition.geographic-zone'] as const) : []),
+    'requisitions.requisition.created-at',
+    ...(!record || latestStatusChange(record.statusChanges)
+      ? (['requisitions.requisition.latest-status-change'] as const)
+      : []),
     'requisitions.requisition.period',
     ...(record?.datePhysicalStockCountCompleted
       ? (['requisitions.requisition.physical-count-date'] as const)
       : []),
-    'requisitions.requisition.created-at',
-    'requisitions.requisition.latest-status-change',
     'requisitions.requisition.status',
   ] as const;
   return (
