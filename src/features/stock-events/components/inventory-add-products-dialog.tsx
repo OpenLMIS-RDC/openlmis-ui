@@ -172,10 +172,11 @@ function AddProductsForm({
       const candidate = eligible.find(
         (line) =>
           line.orderable.id === value.productId &&
-          (value.lotId === NEW || (line.lot?.id ?? 'none') === value.lotId),
+          (value.lotId === NEW || line.lot?.id === value.lotId),
       );
       if (!candidate) return;
-      if (value.lotId === NEW && !canManageLots) return;
+      if (value.lotId === NEW && (!canManageLots || !candidate.orderable.identifiers?.tradeItem))
+        return;
       const newLot =
         value.lotId === NEW
           ? {
@@ -216,12 +217,17 @@ function AddProductsForm({
         : 'stock-events.product-has-no-lots',
     );
   const lots = availableInventoryLots(eligible, [...listed, ...items], picked.productId);
-  const newAllowed = canManageLots;
+  const pickedProduct = products.find((product) => product.id === picked.productId);
+  const newAllowed = canManageLots && !!pickedProduct?.identifiers?.tradeItem;
+  const noLots =
+    pickedProduct &&
+    !newAllowed &&
+    !eligible.some((line) => line.orderable.id === pickedProduct.id && line.lot);
   const lotItems = [
     ...(newAllowed ? [{ value: NEW, label: t('physical-inventory.add-new-lot') }] : []),
     ...lots.map((line) => ({
-      value: line.lot?.id ?? 'none',
-      label: line.lot?.lotCode ?? t('stock-events.no-lot-defined'),
+      value: line.lot.id,
+      label: line.lot.lotCode,
     })),
   ];
   const soleProduct = products.length === 1 ? products[0].id : undefined;
@@ -230,8 +236,8 @@ function AddProductsForm({
     if (soleProduct) selection.setFieldValue('productId', soleProduct);
   }, [selection, soleProduct]);
   useEffect(() => {
-    if (picked.productId && soleLot) selection.setFieldValue('lotId', soleLot);
-  }, [selection, soleLot, picked.productId]);
+    if (soleLot && picked.lotId !== soleLot) selection.setFieldValue('lotId', soleLot);
+  }, [selection, soleLot, picked.lotId]);
   const quantityField = (line: InventoryLine, index: number) => (
     <fieldset
       className={cards ? 'min-w-0' : unit === 'PACKS' ? 'w-28' : 'w-20'}
@@ -353,7 +359,7 @@ function AddProductsForm({
                       clearLabel={t('stock-events.clear')}
                       emptyMessage={t('stock-events.no-matches-title')}
                       required
-                      disabled={!picked.productId}
+                      disabled={lotItems.length <= 1}
                       items={lotItems}
                       virtualized
                     />
@@ -361,18 +367,28 @@ function AddProductsForm({
                     <field.SelectField
                       label={t('stock-events.lot-code')}
                       required
-                      disabled={!picked.productId}
+                      disabled={lotItems.length <= 1}
                       items={lotItems}
                     />
                   )
                 }
               </selection.AppField>
+              {noLots && (
+                <p className="text-sm text-muted-foreground">{t('stock-events.no-lots-defined')}</p>
+              )}
               {picked.lotId === NEW && newAllowed && (
                 <InventoryLotFields form={selection} today={today} newLot />
               )}
             </FieldGroup>
           </fieldset>
-          <Button type="button" onClick={() => void selection.handleSubmit()}>
+          <Button
+            type="button"
+            disabled={
+              !lotItems.some((item) => item.value === picked.lotId) ||
+              (picked.lotId === NEW && !picked.lotCode.trim())
+            }
+            onClick={() => void selection.handleSubmit()}
+          >
             {t('stock-events.add')}
           </Button>
           <div ref={measure} className="min-w-0">

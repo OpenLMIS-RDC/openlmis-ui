@@ -15,12 +15,10 @@ export type EventProductOption = {
 
 export type EventLotOption = {
   value: string;
-  lot: EventStockCard['lot'];
+  lot: LotSummary;
   card: EventStockCard;
-} & (
-  | { label: string; labelKey?: never }
-  | { labelKey: 'stock-events.no-lot-defined'; label?: never }
-);
+  label: string;
+};
 
 export type ApprovedProductOption = Omit<EventProductOption, 'cards'> & { approvedId: string };
 
@@ -101,16 +99,15 @@ export function receiveLotOptions(
   stock: EventStockOnHand,
   canAddLot: boolean,
 ): ReceiveLotOption[] {
-  const card = (lot: LotSummary | null): EventStockCard => ({
+  const card = (lot: LotSummary): EventStockCard => ({
     orderable,
     lot,
-    stockOnHand: stock[stockKey(orderable.id, lot?.id)] ?? null,
+    stockOnHand: stock[stockKey(orderable.id, lot.id)] ?? null,
   });
   return [
     ...(canAddLot && orderable.identifiers?.tradeItem
       ? [{ value: ADD_NEW_LOT, lot: null, labelKey: 'stock-events.add-new-lot' } as const]
       : []),
-    { value: '', lot: null, labelKey: 'stock-events.no-lot-defined', card: card(null) },
     ...[...lots]
       .sort(byExpiry)
       .map((lot) => ({ value: lot.id, label: lot.lotCode, lot, card: card(lot) })),
@@ -119,25 +116,15 @@ export function receiveLotOptions(
 
 export function eventLotOptions(cards: readonly EventStockCard[]): EventLotOption[] {
   const lots = new Map<string, EventLotOption>();
-  const noLot = cards.find((card) => !card.lot);
   for (const card of cards) {
     if (!card.lot || lots.has(card.lot.id)) continue;
     lots.set(card.lot.id, { value: card.lot.id, label: card.lot.lotCode, lot: card.lot, card });
   }
-  const sorted = [...lots.values()].sort((a, b) => {
-    const first = a.lot?.expirationDate;
-    const second = b.lot?.expirationDate;
+  return [...lots.values()].sort((a, b) => {
+    const first = a.lot.expirationDate;
+    const second = b.lot.expirationDate;
     return first && second ? first.localeCompare(second) : 0;
   });
-  if (noLot) {
-    sorted.unshift({
-      value: '',
-      lot: null,
-      card: noLot,
-      labelKey: 'stock-events.no-lot-defined',
-    });
-  }
-  return sorted;
 }
 
 export type EventCardFilter = (cards: readonly EventStockCard[]) => readonly EventStockCard[];

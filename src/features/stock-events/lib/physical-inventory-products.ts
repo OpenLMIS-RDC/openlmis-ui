@@ -24,17 +24,20 @@ export function availableInventoryLots(
   productId: string,
 ) {
   const keys = new Set(listed.map((line) => line.key));
-  const available = eligible.filter(
-    (line) =>
-      line.orderable.id === productId && !keys.has(inventoryLineKey(productId, line.lot?.id)),
-  );
-  return [...available.filter((line) => !line.lot), ...available.filter((line) => line.lot)].sort(
-    (a, b) => {
-      const first = a.lot?.expirationDate;
-      const second = b.lot?.expirationDate;
+  return eligible
+    .flatMap((line) => {
+      const { lot } = line;
+      return lot &&
+        line.orderable.id === productId &&
+        !keys.has(inventoryLineKey(productId, lot.id))
+        ? [{ ...line, lot }]
+        : [];
+    })
+    .sort((a, b) => {
+      const first = a.lot.expirationDate;
+      const second = b.lot.expirationDate;
       return first && second ? first.localeCompare(second) : 0;
-    },
-  );
+    });
 }
 
 export function inventoryLotSchema(

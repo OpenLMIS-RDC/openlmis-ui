@@ -5,19 +5,26 @@ import {
   orderableFulfillsOptions,
   orderablesByTradeItemsOptions,
 } from '@/features/reference-data/api/queries';
-import type { Orderable } from '@/features/reference-data/lib/types';
+import type { LotSummary, Orderable } from '@/features/reference-data/lib/types';
 import {
   eventStockOnHandOptions,
   type ReceiveDevice,
   receiveCatalogOptions,
 } from '@/features/stock-events/api/queries';
-import { receiveLotOptions } from '@/features/stock-events/lib/products';
+import {
+  type ApprovedProductOption,
+  receiveLotOptions,
+} from '@/features/stock-events/lib/products';
 import {
   catalogLots,
   catalogScanCandidates,
   catalogStock,
 } from '@/features/stock-events/lib/receive-catalog-view';
-import type { EventStockCard, EventStockCardsFilter } from '@/features/stock-events/lib/types';
+import type {
+  EventStockCard,
+  EventStockCardsFilter,
+  EventStockOnHand,
+} from '@/features/stock-events/lib/types';
 import type { ScanProduct } from '@/lib/stock-scan';
 
 export type ApprovedScanProduct =
@@ -75,16 +82,7 @@ export async function approvedScanProduct(
     ),
   ]);
   if (stale()) return STALE;
-  return {
-    type: 'found',
-    product: {
-      orderable: candidate.orderable,
-      cards: receiveLotOptions(candidate, lots, stock, false).flatMap((option) =>
-        option.card ? [option.card] : [],
-      ),
-    },
-    productHasLots: lots.length > 0,
-  };
+  return receiveScanProduct(candidate, lots, stock);
 }
 
 export async function catalogScanProduct(
@@ -98,17 +96,23 @@ export async function catalogScanProduct(
   if (candidates.length > 1) return { type: 'refuse', reason: 'productAmbiguous' };
   const [candidate] = candidates;
   const lots = catalogLots(view, [tradeItemId]);
+  return receiveScanProduct(candidate, lots, catalogStock(view, [candidate.approvedId]));
+}
+
+export function receiveScanProduct(
+  candidate: Pick<ApprovedProductOption, 'orderable'>,
+  lots: readonly LotSummary[],
+  stock: EventStockOnHand,
+): ApprovedScanProduct {
   return {
     type: 'found',
+    productHasLots: lots.length > 0,
     product: {
       orderable: candidate.orderable,
-      cards: receiveLotOptions(
-        candidate,
-        lots,
-        catalogStock(view, [candidate.approvedId]),
-        false,
-      ).flatMap((option) => (option.card ? [option.card] : [])),
+      cards: receiveLotOptions(candidate, lots, stock, false).flatMap((option) =>
+        option.card ? [option.card] : [],
+      ),
+      newLotTemplate: { orderable: candidate.orderable, stockOnHand: 0 },
     },
-    productHasLots: lots.length > 0,
   };
 }

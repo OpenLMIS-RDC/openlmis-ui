@@ -50,24 +50,11 @@ describe('eventProductOptions', () => {
 });
 
 describe('eventLotOptions', () => {
-  it('places the no-lot card first, sorts lots by expiry and retains expired lots', () => {
+  it('sorts lots by expiry and retains expired lots', () => {
     const options = eventLotOptions(cards);
-    expect(options.map((option) => option.value)).toEqual(['', 'l1', 'l2']);
-    expect(options[0]).toEqual({
-      value: '',
-      lot: null,
-      card: cards[1],
-      labelKey: 'stock-events.no-lot-defined',
-    });
-    expect(options[1]).toEqual({ value: 'l1', lot: early, card: cards[2], label: 'LC2017A' });
+    expect(options.map((option) => option.value)).toEqual(['l1', 'l2']);
+    expect(options[0]).toEqual({ value: 'l1', lot: early, card: cards[2], label: 'LC2017A' });
     expect(cards[0]?.lot).toBe(late);
-  });
-  it('uses the no-lot option label even when the picker hides the lot select', () => {
-    const noLot = card('s0', null);
-    expect(eventLotOptions([noLot])).toEqual([
-      { value: '', lot: null, card: noLot, labelKey: 'stock-events.no-lot-defined' },
-    ]);
-    expect(eventLotOptions([])).toEqual([]);
   });
   it('dedupes lot ids while keeping the original stock card for each option', () => {
     expect(eventLotOptions([card('s1', early), card('s2', early)])).toHaveLength(1);
@@ -158,36 +145,22 @@ describe('receiveLotOptions', () => {
   const later = { id: 'l2', lotCode: 'NEW', expirationDate: '2030-01-30', tradeItemId: 't1' };
   const open = { id: 'l3', lotCode: 'OPEN', expirationDate: null, tradeItemId: 't1' };
   const stock = { 'o1/': 7, 'o1/l2': 0 };
-  it('offers Add New Lot, No Lot Defined, then every lot by expiry with its stock on hand', () => {
+  it('offers Add New Lot, then every lot by expiry with its stock on hand', () => {
     const options = receiveLotOptions({ orderable: traded }, [open, later, expired], stock, true);
-    expect(options.map((option) => option.value)).toEqual([ADD_NEW_LOT, '', 'l1', 'l2', 'l3']);
+    expect(options.map((option) => option.value)).toEqual([ADD_NEW_LOT, 'l1', 'l2', 'l3']);
     expect(options[0]).toEqual({
       value: ADD_NEW_LOT,
       lot: null,
       labelKey: 'stock-events.add-new-lot',
     });
-    expect(options[1]).toEqual({
-      value: '',
-      lot: null,
-      labelKey: 'stock-events.no-lot-defined',
-      card: { orderable: traded, lot: null, stockOnHand: 7 },
-    });
-    expect(options.slice(2).map((option) => option.card?.stockOnHand)).toEqual([null, 0, null]);
-    expect(options[2]).toMatchObject({ label: 'OLD', lot: expired });
+    expect(options.slice(1).map((option) => option.card?.stockOnHand)).toEqual([null, 0, null]);
+    expect(options[1]).toMatchObject({ label: 'OLD', lot: expired });
   });
   it('offers Add New Lot only with the right and a trade item', () => {
     const first = (product: Orderable, canAddLot: boolean) =>
       receiveLotOptions({ orderable: product }, [], {}, canAddLot)[0]?.value;
-    expect(first(traded, false)).toBe('');
-    expect(first(orderable('o2', 'Plain'), true)).toBe('');
-    expect(receiveLotOptions({ orderable: orderable('o2', 'Plain') }, [], {}, true)).toEqual([
-      {
-        value: '',
-        lot: null,
-        labelKey: 'stock-events.no-lot-defined',
-        card: { orderable: orderable('o2', 'Plain'), lot: null, stockOnHand: null },
-      },
-    ]);
+    expect(first(traded, false)).toBeUndefined();
+    expect(first(orderable('o2', 'Plain'), true)).toBeUndefined();
   });
 });
 

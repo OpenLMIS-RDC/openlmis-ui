@@ -206,7 +206,7 @@ function StockCardLotPicker({
   const lots = eventLotOptions(product?.cards ?? []);
   const lotItems = lots.map((item) => ({
     value: item.value,
-    label: 'label' in item && item.label !== undefined ? item.label : t(item.labelKey),
+    label: item.label,
   }));
   const selectedLotId = lots.length === 1 ? lots[0].value : lotId;
   if (lots.length === 1 && selectedLotId !== lotId) setLotId(selectedLotId);
@@ -252,7 +252,14 @@ function StockCardLotPicker({
   );
   if (joined) {
     return (
-      <PickerPanel status={children}>
+      <PickerPanel
+        status={children}
+        alert={
+          product && (
+            <p className="text-sm text-muted-foreground">{t('stock-events.no-lots-defined')}</p>
+          )
+        }
+      >
         <PickerAdd>
           {productCombobox(
             <PickerAddField ref={field}>
@@ -343,7 +350,7 @@ const reservesNewLots = (kind: ConfiguredEventKind, canManageLots: boolean) =>
   canManageLots && EVENT_KINDS[kind].newLots !== 'none';
 
 const lotPlaceholder = (picked: boolean, hasLots: boolean): ParseKeys =>
-  picked && !hasLots ? 'stock-events.product-has-no-lots' : 'stock-events.lot-code';
+  picked && !hasLots ? 'stock-events.no-lots-defined' : 'stock-events.lot-code';
 
 function PickerAddSlot({ children }: { children: ReactNode }) {
   return (
@@ -521,7 +528,7 @@ function ApprovedProductLotPicker({
       : [];
   const selectedLot = lotOptions.length === 1 ? lotOptions[0].value : lotValue;
   const hasLotChoice = lotOptions.length > 1;
-  const noLots = !!product && !loading && !lotsFailed && !stockFailed && !hasLotChoice;
+  const noLots = !!product && !loading && !lotsFailed && !stockFailed && lotOptions.length === 0;
   const reserve = reservesNewLots(kind, canManageLots);
   const pickedLot = lotOptions.find((item) => item.value === selectedLot);
   const addingNewLot = pickedLot?.value === ADD_NEW_LOT;
@@ -556,8 +563,7 @@ function ApprovedProductLotPicker({
     ? lotOptions.flatMap((item) => (item.value === ADD_NEW_LOT ? [item, typedLot] : [item]))
     : lotOptions;
   const lotItems = lotChoices.map((item) => {
-    if (!('label' in item) || item.label === undefined)
-      return { value: item.value, label: t(item.labelKey) };
+    if ('labelKey' in item) return { value: item.value, label: t(item.labelKey) };
     const expiry =
       item.value === TYPED_NEW_LOT
         ? ''
@@ -565,6 +571,7 @@ function ApprovedProductLotPicker({
     return { value: item.value, label: expiry ? `${item.label} / ${expiry}` : item.label };
   });
   const shownLot = addingNewLot && typedLot ? typedLot : pickedLot;
+  const showLotValue = cards && addingNewLot && !typedLot ? null : (shownLot?.value ?? selectedLot);
   const pickLot = (value: string | null) => {
     if (cards && value === ADD_NEW_LOT) setNewLotDialog({ check: false });
     else {
@@ -742,8 +749,8 @@ function ApprovedProductLotPicker({
           </FieldLabel>
           <LotPicker
             items={lotItems}
-            value={hasLotChoice ? (shownLot?.value ?? selectedLot) : null}
-            disabled={disabled || !hasLotChoice}
+            value={showLotValue}
+            disabled={disabled || (!hasLotChoice && !(cards && addingNewLot))}
             onValueChange={pickLot}
             id={`${id}-lot`}
             required={!noLots || undefined}
@@ -816,7 +823,7 @@ function ApprovedProductLotPicker({
           size="lg"
           width="full"
           data-add-product=""
-          disabled={disabled || !pickedLot || loading}
+          disabled={disabled || !pickedLot || loading || (addingNewLot && !draft.lotCode.trim())}
           onClick={add}
           type="button"
         >

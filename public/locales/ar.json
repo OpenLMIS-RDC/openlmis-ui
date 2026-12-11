@@ -3966,6 +3966,7 @@
   "stock-events.no-destinations-title": "لم يتم إعداد وجهات",
   "stock-events.no-expiry": "بدون تاريخ انتهاء الصلاحية",
   "stock-events.no-lot-defined": "لم تُحدد تشغيلة",
+  "stock-events.no-lots-defined": "لا توجد تشغيلات معرّفة لهذا المنتج.",
   "stock-events.no-matches-description": "لا توجد سطور منتجات تطابق كلماتك المفتاحية. امسح التصفية لعرض جميع السطور.",
   "stock-events.no-matches-title": "لا توجد منتجات مطابقة",
   "stock-events.no-sources-description": "لم يتم إعداد مصادر لهذا البرنامج. تواصل مع مسؤول النظام.",

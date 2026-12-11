@@ -22,6 +22,7 @@ export type ScanCard = {
 export type ScanProduct<Card extends ScanCard = ScanCard> = {
   orderable: Card['orderable'];
   cards: readonly Card[];
+  newLotTemplate?: Omit<Card, 'id' | 'lot'>;
 };
 export type ScanLine = { key: string; orderable: ScanOrderable; lot: ScanLot | null };
 export type ScanPolicy =
@@ -92,12 +93,23 @@ export function resolveScan<Card extends ScanCard>({
 
   const product = matches[0];
   const lotCode = policy.tracksLots === false ? undefined : scan.lotCode;
+  if (!lotCode && policy.tracksLots !== false) {
+    const saved = lines.find((line) => line.orderable.id === product.orderable.id && !line.lot);
+    return saved
+      ? { type: 'count', lineKey: saved.key }
+      : { type: 'refuse', reason: 'lotRequired', params: {} };
+  }
   let card: Card | PendingScanCard<Card> | undefined = product.cards.find((candidate) =>
     lotCode ? candidate.lot?.lotCode.toLowerCase() === lotCode.toLowerCase() : !candidate.lot,
   );
   if (!card) {
     if (!lotCode) return { type: 'refuse', reason: 'lotRequired', params: {} };
-    const template = product.cards[0];
+    let template = product.newLotTemplate;
+    const first = product.cards[0];
+    if (!template && first) {
+      const { id: _id, lot: _lot, ...fields } = first;
+      template = fields;
+    }
     if (!policy.allowsNewLot || !template)
       return { type: 'refuse', reason: 'lotNotOnScreen', params: { lotCode } };
     const pending = lines.find(
@@ -128,9 +140,8 @@ export function resolveScan<Card extends ScanCard>({
     }
     if (scannedExpiry && scannedExpiry < policy.today)
       return { type: 'refuse', reason: 'lotExpiryPast', params: { lotCode } };
-    const { id: _id, lot: _lot, ...rest } = template;
     card = {
-      ...rest,
+      ...template,
       orderable: product.orderable,
       stockOnHand: 0,
       lot: { lotCode, expirationDate: scannedExpiry ?? null, tradeItemId },

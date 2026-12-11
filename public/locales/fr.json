@@ -4030,6 +4030,7 @@
   "stock-events.no-destinations-title": "Aucune Destination Configurée",
   "stock-events.no-expiry": "Sans date de péremption",
   "stock-events.no-lot-defined": "Aucun lot défini",
+  "stock-events.no-lots-defined": "Ce produit n'a aucun lot défini.",
   "stock-events.no-matches-description": "Aucune ligne ne correspond à vos mots-clés. Effacez le filtre pour voir toutes les lignes.",
   "stock-events.no-matches-title": "Aucun produit correspondant",
   "stock-events.no-sources-description": "Aucune source n’est configurée pour ce programme. Contactez un administrateur.",

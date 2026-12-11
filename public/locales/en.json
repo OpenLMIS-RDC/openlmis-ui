@@ -3966,6 +3966,7 @@
   "stock-events.no-destinations-title": "No Destinations Configured",
   "stock-events.no-expiry": "No Expiry Date",
   "stock-events.no-lot-defined": "No Lot Defined",
+  "stock-events.no-lots-defined": "This product has no lots defined.",
   "stock-events.no-matches-description": "No product lines match your keywords. Clear the filter to see all lines.",
   "stock-events.no-matches-title": "No Matching Products",
   "stock-events.no-sources-description": "No sources are set up for this program. Contact an administrator.",
