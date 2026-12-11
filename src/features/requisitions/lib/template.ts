@@ -169,7 +169,6 @@ export const hidesSkipped = (
   template.columnsMap.skipped?.option?.optionName === 'hideSkippedLineItems';
 
 type ColumnMessage = 'Label' | 'Description';
-type ColumnMessageKey = Extract<ParseKeys, `requisition.column${ColumnMessage}.${string}`>;
 
 export function requisitionColumnText(
   t: TFunction,
@@ -177,7 +176,7 @@ export function requisitionColumnText(
   message: ColumnMessage,
   templateText: string,
 ): string {
-  const key = `requisition.column${message}.${name}` as ColumnMessageKey;
+  const key = `requisition.column${message}.${name}` as ParseKeys;
   const text = t(key, { fallbackLng: false, defaultValue: '' });
   return text && text !== key ? text : templateText;
 }

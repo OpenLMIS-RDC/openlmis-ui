@@ -73,14 +73,15 @@ export function RequisitionMergeDialog({
             : t('requisitions.patients.skip'),
       });
     const columnName = key === 'stockAdjustments' ? 'totalLossesAndAdjustments' : key;
-    const fallback =
-      key === 'stockAdjustments'
+    const templateLabel =
+      record.template.columnsMap[columnName]?.label ??
+      (key === 'stockAdjustments'
         ? t('requisitions.adjustments.title')
-        : key === 'skipped'
-          ? t('requisitions.edit.skip')
-          : t('requisitions.edit.products.product');
-    const templateLabel = record.template.columnsMap[columnName]?.label ?? fallback;
-    const field = requisitionColumnText(t, columnName, 'Label', templateLabel);
+        : t('requisitions.edit.products.product'));
+    const field =
+      key === 'skipped'
+        ? t('requisitions.edit.skip')
+        : requisitionColumnText(t, columnName, 'Label', templateLabel);
     return t('requisitions.merge.field-label', { row: lineLabels[id] ?? id, field });
   };
   const display = (path: string, value: unknown): string => {

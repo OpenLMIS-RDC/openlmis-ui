@@ -8,7 +8,7 @@ function column(name: string, label: string, definition: string): RequisitionCol
   return { name, label, definition, displayOrder: 1, isDisplayed: true, source: null };
 }
 
-it('resolves RDC text again after a language change and uses template text for missing overrides', async () => {
+it('uses RDC French column text and the template text in other languages', async () => {
   const i18n = createInstance();
   await i18n.init({
     lng: 'en',
@@ -17,12 +17,7 @@ it('resolves RDC text again after a language change and uses template text for m
     keySeparator: false,
     nsSeparator: false,
     resources: {
-      en: {
-        translation: {
-          'requisition.columnLabel.totalLossesAndAdjustments': 'Total Losses And Adjustments',
-          'requisition.columnDescription.totalLossesAndAdjustments': 'English definition.',
-        },
-      },
+      en: { translation: { 'requisitions.adjustments.stock-based-note': 'Added automatically.' } },
       fr: {
         translation: {
           'requisition.columnLabel.totalLossesAndAdjustments': 'Total des pertes et ajustements',
@@ -47,8 +42,8 @@ it('resolves RDC text again after a language change and uses template text for m
   const columns = () => gridColumns(template, { tab: 'fullSupply', status: 'INITIATED' }, i18n.t);
 
   expect(columns()[0]).toMatchObject({
-    label: 'Total Losses And Adjustments',
-    definition: expect.stringContaining('English definition.'),
+    label: 'Template Losses',
+    definition: 'Template definition. Added automatically.',
   });
 
   await i18n.changeLanguage('fr-CA');
