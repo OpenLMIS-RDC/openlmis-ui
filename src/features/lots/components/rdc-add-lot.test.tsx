@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { LotFormDialog } from '@/features/lots/components/lot-form-dialog';
 import { client } from '@/integrations/axios';
 import { queryKeys } from '@/lib/key-factory';
+import { httpError } from '@/test-utils/http-error';
 import { renderPage } from '@/test-utils/render-page';
 
 afterEach(() => vi.restoreAllMocks());
@@ -66,4 +67,48 @@ it('shows the empty state when every orderable has no trade item', async () => {
 
   expect(await screen.findByPlaceholderText('adminLotAdd.noProducts')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'adminLotAdd.addLot' })).toBeDisabled();
+});
+
+it('remembers a duplicate lot code only for the refused trade item', async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  vi.spyOn(client, 'get').mockResolvedValue({
+    data: {
+      content: ['A', 'B'].map((productCode) => ({
+        id: productCode,
+        productCode,
+        fullProductName: 'Vaccine',
+        identifiers: { tradeItem: `trade-${productCode}` },
+      })),
+      totalPages: 1,
+    },
+  });
+  const post = vi
+    .spyOn(client, 'post')
+    .mockRejectedValueOnce(
+      httpError(400, { messageKey: 'referenceData.error.lot.lotCode.mustBeUnique' }),
+    )
+    .mockResolvedValueOnce({ data: { lotCode: 'SAME' } });
+
+  renderPage(<LotFormDialog onClose={onClose} target="new" />);
+  const product = await screen.findByRole('combobox', { name: 'adminLotAdd.product' });
+  await user.click(product);
+  await user.click(await screen.findByRole('option', { name: 'Vaccine (A)' }));
+  await user.type(screen.getByRole('textbox', { name: 'adminLotAdd.lotCode' }), 'SAME');
+  const add = screen.getByRole('button', { name: 'adminLotAdd.addLot' });
+  await user.click(add);
+  expect(await screen.findByText('lots.form.code-taken')).toBeVisible();
+
+  await user.click(product);
+  await user.click(await screen.findByRole('option', { name: 'Vaccine (B)' }));
+  await user.click(add);
+
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(post).toHaveBeenLastCalledWith(
+    '/lots',
+    expect.objectContaining({
+      lotCode: 'SAME',
+      tradeItemId: 'trade-B',
+    }),
+  );
 });

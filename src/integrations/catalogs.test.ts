@@ -24,7 +24,8 @@ function readCatalog(language: string) {
   return raw;
 }
 const catalog = (language: string) => JSON.parse(readCatalog(language)) as Record<string, string>;
-const frenchOnly = (key: string) => key.startsWith('requisition.column');
+const frenchOnly = (key: string) =>
+  key.startsWith('requisition.column') || key.startsWith('reportParameter.');
 
 function argumentsIn(
   elements: MessageFormatElement[],

@@ -1,4 +1,5 @@
 import { revalidateLogic } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { FileDownIcon, Settings2Icon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +18,7 @@ import { FieldDescription, FieldGroup } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { apiBase } from '@/features/reports/api/api';
+import { reportParameterOptionsOptions } from '@/features/reports/api/queries';
 import { useReportGeneration } from '@/features/reports/components/report-delivery';
 import {
   ReportParameterField,
@@ -26,6 +28,7 @@ import {
   classifyParameters,
   emptyReportValues,
   REPORT_FORMATS,
+  type ReportField,
   reportParametersSchema,
   serializeReportParams,
 } from '@/features/reports/lib/report-parameters';
@@ -41,6 +44,7 @@ const FORMAT_OPTIONS = REPORT_FORMATS.map((format) => ({
 
 export function ReportParametersForm({ template, module, userId }: Props) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
   const [selections, setSelections] = useState<ReportSelections>({});
@@ -49,7 +53,15 @@ export function ReportParametersForm({ template, module, userId }: Props) {
     () => classifyParameters(template.templateParameters, apiBase()),
     [template.templateParameters],
   );
-  const schema = useMemo(() => reportParametersSchema(fields), [fields]);
+  const fieldsForValues = () =>
+    fields.map((field): ReportField => {
+      if (field.kind !== 'choice' || field.source.type !== 'lookup' || !field.source.emptyInput)
+        return field;
+      const { queryKey } = reportParameterOptionsOptions(userId, field.source.lookup, {});
+      return queryClient.getQueryData(queryKey)?.length === 0
+        ? { ...field, kind: field.source.emptyInput }
+        : field;
+    });
   const generation = useReportGeneration({
     userId,
     module,
@@ -59,11 +71,15 @@ export function ReportParametersForm({ template, module, userId }: Props) {
   const form = useAppForm({
     defaultValues: emptyReportValues(fields),
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
-    validators: { onDynamic: schema },
+    validators: {
+      onDynamic: ({ formApi }) =>
+        formApi.parseValuesWithSchema(reportParametersSchema(fieldsForValues())),
+    },
     onSubmit: ({ value }) => {
       const values = { ...value };
+      const resolved = fieldsForValues();
       generation.generate(values.format as ReportFormat, (language) =>
-        serializeReportParams(fields, values, language),
+        serializeReportParams(resolved, values, language),
       );
     },
     onSubmitInvalid: () => setInvalidOpen(true),

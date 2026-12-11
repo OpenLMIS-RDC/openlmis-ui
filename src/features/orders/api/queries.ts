@@ -20,6 +20,7 @@ import {
   viewOrderSupplierIds,
 } from '@/features/orders/lib/supplying-facilities';
 import type { OrderProduct, OrderStockFilter } from '@/features/orders/lib/types';
+import { fetchAllOrderableVersions } from '@/features/reference-data/api/api';
 import {
   facilitiesByIdsOptions,
   facilitySupervisoryNodesOptions,
@@ -32,6 +33,7 @@ import {
   supplyLinesOptions,
   validReasonsOptions,
 } from '@/features/reference-data/api/queries';
+import { uniqueIdentities } from '@/features/reference-data/lib/identities';
 import type {
   ValidReasonAssignment,
   ValidReasonsFilter,
@@ -175,8 +177,20 @@ export const podReasonsOptions = (filter: ValidReasonsFilter) =>
     ...validReasonsOptions(filter),
     select: podDebitReasons,
   });
-export const podProductOptions = (pod: Pick<PodResponse, 'lineItems'>) =>
-  orderablesByIdentitiesOptions(pod.lineItems.map((line) => line.orderable));
+export const podProductOptions = (pod: Pick<PodResponse, 'lineItems'>) => {
+  const identities = uniqueIdentities(
+    pod.lineItems.map((line) => line.orderable),
+    true,
+  );
+  return queryOptions({
+    queryKey: [...queryKeys.orderables.list({ identities }), 'all-versions'],
+    queryFn: async () =>
+      (await fetchAllOrderableVersions(identities)).toSorted(
+        (a, b) => (b.meta?.versionNumber ?? 0) - (a.meta?.versionNumber ?? 0),
+      ),
+    staleTime: LOOKUP_STALE_TIME,
+  });
+};
 export const podLotOptions = (pod: Pick<PodResponse, 'lineItems'>) =>
   lotsByIdsOptions([...new Set(pod.lineItems.flatMap((line) => (line.lot ? [line.lot.id] : [])))]);
 export const podReferenceOptions = (pod: ProofOfDelivery) => ({

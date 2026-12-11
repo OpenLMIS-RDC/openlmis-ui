@@ -132,7 +132,11 @@ type LotFormProps = ({ lot: Lot; products?: never } | { lot?: never; products: O
 function LotForm({ lot, products, onDone }: LotFormProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [refused, setRefused] = useState<string[]>([]);
+  const [refused, setRefused] = useState<ReadonlyMap<string, string[]>>(new Map());
+  const tradeItems = useMemo(
+    () => new Map(products?.map(({ id, identifiers }) => [id, identifiers?.tradeItem])),
+    [products],
+  );
   const productItems = useMemo(
     () =>
       products?.map((product) => ({
@@ -143,16 +147,24 @@ function LotForm({ lot, products, onDone }: LotFormProps) {
   );
   const schema = useMemo(
     () =>
-      lotFormSchema(refused).extend({
-        product: z
-          .string()
-          .nullable()
-          .refine(
-            (id) => !products || products.some((product) => product.id === id),
-            'adminLotAdd.product-required',
-          ),
-      }),
-    [products, refused],
+      lotFormSchema(lot ? (refused.get(lot.tradeItemId) ?? []) : [])
+        .extend({
+          product: z
+            .string()
+            .nullable()
+            .refine(
+              (id) => !products || (id !== null && tradeItems.has(id)),
+              'adminLotAdd.product-required',
+            ),
+        })
+        .refine(
+          ({ lotCode, product }) => {
+            const tradeItem = product === null ? undefined : tradeItems.get(product);
+            return !tradeItem || !refused.get(tradeItem)?.includes(lotCode.toLowerCase());
+          },
+          { path: ['lotCode'], message: 'lots.form.code-taken' },
+        ),
+    [lot, products, refused, tradeItems],
   );
   const title = t(lot ? 'lots.form.title' : 'adminLotAdd.addLot');
 
@@ -160,8 +172,7 @@ function LotForm({ lot, products, onDone }: LotFormProps) {
     mutationKey: saveKey(lot?.id ?? 'new'),
     mutationFn: (values: z.infer<typeof schema>) => {
       if (lot) return updateLot(toLotBody(values, lot));
-      const tradeItemId = products.find((product) => product.id === values.product)?.identifiers
-        ?.tradeItem;
+      const tradeItemId = values.product === null ? undefined : tradeItems.get(values.product);
       if (!tradeItemId) throw new Error(t('adminLotAdd.product-required'));
       return createLot(toLotBody(values, { tradeItemId, active: true }));
     },
@@ -177,7 +188,16 @@ function LotForm({ lot, products, onDone }: LotFormProps) {
     onError: (error, values) => {
       reportApiError(error);
       if (fieldErrorFor(error, LOT_FIELD_ERRORS)) {
-        setRefused((taken) => [...taken, values.lotCode]);
+        const tradeItemId =
+          lot?.tradeItemId ??
+          (values.product === null ? undefined : tradeItems.get(values.product));
+        if (tradeItemId)
+          setRefused((taken) =>
+            new Map(taken).set(tradeItemId, [
+              ...(taken.get(tradeItemId) ?? []),
+              values.lotCode.toLowerCase(),
+            ]),
+          );
       } else if (!lot) {
         const description = apiErrorText(error, 'error.description', t, { write: true });
         if (description) toast.error(t('adminLotAdd.save.failure'), { description });
@@ -196,7 +216,7 @@ function LotForm({ lot, products, onDone }: LotFormProps) {
   });
 
   useEffect(() => {
-    if (refused.length > 0) void form.validate('change');
+    if (refused.size > 0) void form.validate('change');
   }, [refused, form]);
 
   return (

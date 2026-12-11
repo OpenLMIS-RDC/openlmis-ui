@@ -173,22 +173,6 @@ export async function deactivateInventoryStockCard(stockCardId: string) {
   await client.post(`/stockCards/${stockCardId}/deactivate`);
 }
 
-export async function fetchLotsForReceiveReconciliation(
-  tradeItemId: string,
-): Promise<LotSummary[]> {
-  const scope = getSessionScope();
-  const lots: LotSummary[] = [];
-  for (let page = 0; ; page += 1) {
-    assertSessionScope(scope);
-    const { data } = await client.get<Page<LotSummary>>('/lots', {
-      params: { tradeItemId, includeQuarantined: true, page, size: 100 },
-    });
-    assertSessionScope(scope);
-    lots.push(...data.content);
-    if (page + 1 >= data.totalPages) return lots;
-  }
-}
-
 export async function createPhysicalInventoryLot(body: InventoryLotBody) {
   const { data } = await client.post<LotSummary>('/lots', body);
   return data;

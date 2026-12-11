@@ -22,7 +22,6 @@ import type {
   ReportField,
   ReportFormValues,
 } from '@/features/reports/lib/report-parameters';
-import { defaultNS } from '@/integrations/i18n';
 import { isRefused } from '@/lib/http';
 import { reportCaughtError } from '@/lib/report-error';
 
@@ -55,12 +54,10 @@ export const ReportParameterField = withForm({
   defaultValues: EMPTY,
   props: {} as FieldProps,
   render: function Render({ form, field: parameter, fields, userId, selections, setSelections }) {
-    const { t, i18n } = useTranslation();
-    const labelKey = `reportParameter.${parameter.name}`;
-    const language = i18n.resolvedLanguage ?? i18n.language;
-    const localized = i18n.getResource(language, defaultNS, labelKey);
-    const label =
-      typeof localized === 'string' && localized ? t(labelKey as ParseKeys) : parameter.label;
+    const { t } = useTranslation();
+    const labelKey = `reportParameter.${parameter.name}` as ParseKeys;
+    const localized = t(labelKey, { fallbackLng: false, defaultValue: '' });
+    const label = localized && localized !== labelKey ? localized : parameter.label;
     const description =
       parameter.help === 'geographic-zone'
         ? t('reports.generate.help-geographic-zone')
@@ -192,6 +189,21 @@ const ReportChoiceField = withForm({
           : [],
       [lookup, records],
     );
+    const emptyInput = source.type === 'lookup' && records?.length === 0 && source.emptyInput;
+    if (emptyInput) {
+      const props = { label, description, required: field.required, controlSize: 'lg' } as const;
+      return (
+        <form.AppField name={field.key} listeners={listeners}>
+          {(control) =>
+            emptyInput === 'whole-number' ? (
+              <control.NumberField {...props} />
+            ) : (
+              <control.TextField {...props} dir="auto" />
+            )
+          }
+        </form.AppField>
+      );
+    }
     const items: readonly ComboboxFieldItem[] = source.type === 'static' ? source.options : options;
     const loading = Boolean(lookup) && query.isPending;
     const loadingKey =

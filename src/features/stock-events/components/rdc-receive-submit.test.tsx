@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { quantityValue } from '@/components/form/quantity-value';
@@ -23,6 +23,7 @@ import {
 import type { DeviceEvent } from '@/features/stock-events/lib/stock-event-sync';
 import { client } from '@/integrations/axios';
 import { getLocalDb, LOCAL_TABLES } from '@/integrations/local-db';
+import { httpError } from '@/test-utils/http-error';
 import { renderPage } from '@/test-utils/render-page';
 
 vi.mock('@/components/app-shell/app-breadcrumbs', () => ({ AppBreadcrumbs: () => null }));
@@ -177,4 +178,56 @@ it('refuses to create a lot when another tab edits the draft after confirmation 
   expect(screen.getByText('stock-events.draft-failed')).toBeVisible();
   expect(await queue.count()).toBe(0);
   expect(await readStockEventDraft(context)).toEqual(other);
+});
+
+it('leaves a created lot unqueued when another tab removes the draft during creation', async () => {
+  const { user, confirm, post, queue, context } = await openDatedReceive('receive-removed');
+  const lotResponse = Promise.withResolvers<{ data: { id: string } }>();
+  post.mockReturnValue(lotResponse.promise);
+  await user.click(confirm);
+  await waitFor(() => expect(post).toHaveBeenCalledOnce());
+
+  const original = await readStockEventDraft(context);
+  if (!original) throw new Error('Expected to find the stored Receive draft');
+  await saveStockEventDraft(context, original, []);
+  await act(async () => lotResponse.resolve({ data: { id: 'created' } }));
+
+  expect(await screen.findByText('stock-receive.dated-lot-draft-conflict')).toBeVisible();
+  expect(post).toHaveBeenCalledOnce();
+  expect(await queue.count()).toBe(0);
+  expect(await readStockEventDraft(context)).toBeUndefined();
+});
+
+it('reconciles an existing dated lot found on a later page of the trade item lookup', async () => {
+  const { user, confirm, post, queue, onSubmitted } = await openDatedReceive('receive-reconcile');
+  post.mockRejectedValue(httpError(409));
+  const get = vi.mocked(client.get);
+  get
+    .mockClear()
+    .mockResolvedValueOnce({ data: { content: [], totalPages: 2 } })
+    .mockResolvedValueOnce({
+      data: {
+        content: [
+          {
+            id: 'existing',
+            lotCode: 'A',
+            tradeItemId: 'trade',
+            manufactureDate,
+            expirationDate: null,
+          },
+        ],
+        totalPages: 2,
+      },
+    });
+
+  await user.click(confirm);
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalledOnce());
+
+  for (const page of [0, 1]) {
+    expect(get).toHaveBeenNthCalledWith(page + 1, '/lots', {
+      params: { tradeItemId: ['trade'], page, size: 100 },
+      paramsSerializer: { indexes: null },
+    });
+  }
+  expect((await queue.toArray())[0].payload.lineItems[0]).toMatchObject({ lotId: 'existing' });
 });

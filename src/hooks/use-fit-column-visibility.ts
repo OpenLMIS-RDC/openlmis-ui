@@ -7,7 +7,7 @@ import {
 } from '@/components/data-table/responsive-columns';
 
 export function useFitColumnVisibility(
-  columns: readonly ResponsiveColumn[],
+  columns: readonly (ResponsiveColumn & { keepInFit?: boolean })[],
   [choices, setChoices]: readonly [ColumnVisibilityState, (next: ColumnVisibilityState) => void],
   region: RefObject<HTMLDivElement | null>,
   width: number | undefined,
@@ -43,14 +43,17 @@ export function useFitColumnVisibility(
     if (frozen || !container?.clientWidth) return;
     const available = container.clientWidth;
     const required = container.scrollWidth;
+    const candidates = columns.filter(({ keepInFit }) => !keepInFit);
     if (required > available) {
-      const next = columns.find(({ id }) => choices[id] === undefined && visibility[id] !== false);
+      const next = candidates.find(
+        ({ id }) => choices[id] === undefined && visibility[id] !== false,
+      );
       if (next) {
         requiredWidths.current.set(next.id, required);
         setHidden((current) => ({ ...current, [next.id]: false }));
       }
     } else {
-      const next = columns
+      const next = candidates
         .toReversed()
         .find(
           ({ id }) =>

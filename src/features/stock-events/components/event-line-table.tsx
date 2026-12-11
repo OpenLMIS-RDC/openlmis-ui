@@ -102,8 +102,8 @@ export const EVENT_HIDEABLE_COLUMNS = [
   { id: 'total', labelKey: 'stock-events.total-quantity', hideBelow: 1150 },
 ] as const;
 const MEASURED_HIDEABLE_COLUMNS = [
-  { id: 'manufacturer', labelKey: 'stock-events.manufacturer' },
-  { id: 'manufactureDate', labelKey: 'lots.manufacture-date' },
+  { id: 'manufacturer', labelKey: 'stock-events.manufacturer', keepInFit: true },
+  { id: 'manufactureDate', labelKey: 'lots.manufacture-date', keepInFit: true },
   { id: 'productCode', labelKey: 'stock-events.product-code' },
   { id: 'packSize', labelKey: 'stock-events.pack-size' },
   { id: 'total', labelKey: 'stock-events.total-quantity' },
@@ -119,9 +119,7 @@ export function eventHideableColumns(kind: ConfiguredEventKind) {
 }
 export function eventFitColumns(kind: ConfiguredEventKind) {
   const keep: EventKindConfig['measuredFitKeep'] = EVENT_KINDS[kind].measuredFitKeep;
-  return eventHideableColumns(kind).filter(
-    ({ id }) => id !== 'manufactureDate' && id !== 'manufacturer' && !keep.includes(id),
-  );
+  return eventHideableColumns(kind).filter(({ id }) => !keep.includes(id));
 }
 export function usesCompactEventColumns(kind: ConfiguredEventKind, width?: number) {
   const minimum = EVENT_KINDS[kind].twoLineSelectMinWidth;

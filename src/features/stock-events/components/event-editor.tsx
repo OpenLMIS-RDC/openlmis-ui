@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Workspace, WorkspaceContent, WorkspaceFooter } from '@/components/workspace/workspace';
+import { fetchLotsByTradeItems } from '@/features/reference-data/api/api';
 import {
   orderablesByIdsOptions,
   reasonsOptions,
@@ -52,10 +53,7 @@ import {
 } from '@/features/reference-data/api/queries';
 import { productLabel } from '@/features/reference-data/lib/products';
 import type { TradeItem } from '@/features/reference-data/lib/types';
-import {
-  createPhysicalInventoryLot,
-  fetchLotsForReceiveReconciliation,
-} from '@/features/stock-events/api/physical-inventory-api';
+import { createPhysicalInventoryLot } from '@/features/stock-events/api/physical-inventory-api';
 import {
   deviceNewLotsOptions,
   eventStockCardsOptions,
@@ -150,6 +148,7 @@ import { useQuantityUnit } from '@/hooks/use-quantity-unit';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useStoredState } from '@/hooks/use-stored-state';
 import { apiErrorText, isApiTimeout, isSilentApiError } from '@/lib/api-error';
+import { DraftConflictError } from '@/lib/draft-store';
 import { useFlag } from '@/lib/feature-flags';
 import type { Gs1Result } from '@/lib/gs1/parse-gs1';
 import { isOfflineError, isRefused } from '@/lib/http';
@@ -513,7 +512,7 @@ export function EventEditor({
   const filtered = useMemo(() => lines.filter((line) => matches.has(line.key)), [lines, matches]);
   const measured = config.columnFit === 'measured';
   const columns = useFitColumnVisibility(
-    measured && !cards ? fitColumns : hideableColumns,
+    measured ? fitColumns : hideableColumns,
     [choices, setChoices],
     region,
     cards ? undefined : width,
@@ -568,9 +567,11 @@ export function EventEditor({
       title: 'stock-receive.dated-lots-offline-title',
       description: t('stock-receive.dated-lots-connection-required'),
     });
+  const needsDatedLotCreation = () =>
+    config.newLots === 'manual-and-scan' && hasDatedNewLot(form.state.values.lines);
   const submit = async () => {
     if (!mutation.isCurrent()) return;
-    if (kind === 'receive' && !isOnline() && hasDatedNewLot(form.state.values.lines)) {
+    if (!isOnline() && needsDatedLotCreation()) {
       showDatedLotsConnectionError();
       return;
     }
@@ -671,10 +672,12 @@ export function EventEditor({
       const prepared = await prepareReceiveLots(
         lines,
         createPhysicalInventoryLot,
-        fetchLotsForReceiveReconciliation,
+        (tradeItemId) => fetchLotsByTradeItems([tradeItemId]),
         async (resolved) => {
           assertSessionScope(scope);
           queryClient.invalidateQueries({ queryKey: queryKeys.lots.all, refetchType: 'none' });
+          if (deviceDraft) await draft.verifySaved();
+          assertSessionScope(scope);
           form.setFieldValue('lines', resolved);
           const saved = await submission.flush();
           assertSessionScope(scope);
@@ -686,7 +689,7 @@ export function EventEditor({
     };
     try {
       let result: Awaited<ReturnType<typeof mutation.mutateAsync>>;
-      if (kind === 'receive' && hasDatedNewLot(form.state.values.lines)) {
+      if (needsDatedLotCreation()) {
         setRefreshing(true);
         const context = deviceDraft
           ? createStockEventContext({ kind, facilityId, programId })
@@ -724,7 +727,12 @@ export function EventEditor({
       } else if (error instanceof ReceiveLotDraftSaveError) {
         setFailure({
           title: 'stock-events.draft-save-error-title',
-          description: t('stock-receive.dated-lot-draft-save-failed', { lotCode: error.lotCode }),
+          description: t(
+            error.cause instanceof DraftConflictError
+              ? 'stock-receive.dated-lot-draft-conflict'
+              : 'stock-receive.dated-lot-draft-save-failed',
+            { lotCode: error.lotCode },
+          ),
         });
       } else {
         const failure = submission.failure(error, hadUnknownOutcome);

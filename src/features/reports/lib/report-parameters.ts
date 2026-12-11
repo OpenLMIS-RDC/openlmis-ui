@@ -23,7 +23,12 @@ export type ReportDependency = { parentKey: string; placeholder: string; propert
 
 export type ReportChoiceSource =
   | { type: 'static'; options: ReportChoice[] }
-  | { type: 'lookup'; lookup: ReportLookup; dependencies: ReportDependency[] }
+  | {
+      type: 'lookup';
+      lookup: ReportLookup;
+      dependencies: ReportDependency[];
+      emptyInput?: 'whole-number' | 'text';
+    }
   | { type: 'unsupported' };
 
 /** Legacy's two hints, given by exact parameter name. */
@@ -67,7 +72,15 @@ function choiceSource(
         : undefined;
     });
     if (!lookup || parents.some((parent) => !parent)) return { type: 'unsupported' };
-    return { type: 'lookup', lookup, dependencies: parents as ReportDependency[] };
+    return {
+      type: 'lookup',
+      lookup,
+      dependencies: parents as ReportDependency[],
+      ...(parents.length === 0 &&
+        parameter.description !== 'booleanSelect' && {
+          emptyInput: parameter.dataType === 'java.lang.Integer' ? 'whole-number' : 'text',
+        }),
+    };
   }
   return { type: 'static', options: staticChoices(parameter.options ?? []) };
 }
@@ -110,16 +123,19 @@ const REQUIRED = 'reports.generate.required';
 
 function fieldSchema(field: ReportField) {
   if (field.kind === 'whole-number')
-    return wholeNumberText(
-      {
-        required: REQUIRED,
-        invalid: 'reports.generate.whole-number',
-        tooLarge: 'reports.generate.too-large',
-      },
-      {
-        min: { value: 0, tooSmall: 'reports.generate.whole-number' },
-        optional: !field.required,
-      },
+    return z.preprocess(
+      (value: string | null) => value ?? '',
+      wholeNumberText(
+        {
+          required: REQUIRED,
+          invalid: 'reports.generate.whole-number',
+          tooLarge: 'reports.generate.too-large',
+        },
+        {
+          min: { value: 0, tooSmall: 'reports.generate.whole-number' },
+          optional: !field.required,
+        },
+      ),
     );
   if (field.kind === 'date')
     return dateValue({ optional: !field.required, required: REQUIRED }).refine(

@@ -860,7 +860,7 @@ function ApprovedProductLotPicker({
           size="lg"
           width="full"
           data-add-product=""
-          disabled={disabled || !pickedLot || loading || (addingNewLot && !draft.lotCode.trim())}
+          disabled={disabled || !pickedLot || loading}
           onClick={add}
           type="button"
         >

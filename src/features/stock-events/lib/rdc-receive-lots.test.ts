@@ -1,7 +1,6 @@
 import { AxiosError } from 'axios';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { quantityValue } from '@/components/form/quantity-value';
-import { fetchLotsForReceiveReconciliation } from '@/features/stock-events/api/physical-inventory-api';
 import {
   changeEventLot,
   type EventLine,
@@ -11,7 +10,6 @@ import {
 import { editLotSchema, newLotSchema } from '@/features/stock-events/lib/new-lot';
 import type { InventoryLotBody } from '@/features/stock-events/lib/physical-inventory-lots';
 import { prepareReceiveLots } from '@/features/stock-events/lib/receive-lots';
-import { client } from '@/integrations/axios';
 
 const today = '2026-10-07';
 const orderable = { id: 'p', productCode: 'P', fullProductName: 'Product' };
@@ -120,25 +118,6 @@ it('reports a matching code with different expiry after an unsuccessful creation
     prepareReceiveLots([line('A', today)], create, lookup, persist),
   ).rejects.toMatchObject({ lotCode: 'A', reason: 'code-taken' });
   expect(persist).not.toHaveBeenCalled();
-});
-
-it('includes quarantined lots from every page during Receive reconciliation', async () => {
-  const hidden = { id: 'hidden', lotCode: 'A', tradeItemId: 'trade' };
-  const get = vi
-    .spyOn(client, 'get')
-    .mockResolvedValueOnce({
-      data: { content: [], totalPages: 2 },
-    })
-    .mockResolvedValueOnce({
-      data: { content: [hidden], totalPages: 2 },
-    });
-  onTestFinished(() => get.mockRestore());
-  await expect(fetchLotsForReceiveReconciliation('trade')).resolves.toEqual([hidden]);
-  for (const page of [0, 1]) {
-    expect(get).toHaveBeenNthCalledWith(page + 1, '/lots', {
-      params: { tradeItemId: 'trade', includeQuarantined: true, page, size: 100 },
-    });
-  }
 });
 
 it('stops after a draft save failure and reuses the created lot when reloading before retry', async () => {

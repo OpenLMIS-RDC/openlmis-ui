@@ -12,7 +12,7 @@ export type PodLine = {
   notes: string | null;
 };
 export type PodShipmentLine = {
-  orderable: { id: string };
+  orderable: { id: string; versionNumber?: number };
   lot?: { id: string } | null;
   quantityShipped: number | null;
 };

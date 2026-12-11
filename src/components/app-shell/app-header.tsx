@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useAppConfigurationStore } from '@/lib/app-configuration';
 import { useOnline } from '@/lib/online';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
+import { cn } from '@/lib/utils';
 
 export const AppHeader = memo(function AppHeader({ actions }: { actions?: ReactNode }) {
   const { t } = useTranslation();
@@ -18,19 +19,19 @@ export const AppHeader = memo(function AppHeader({ actions }: { actions?: ReactN
   const hasCustomLogo = useAppConfigurationStore((state) => !!state.configuration.logo);
 
   return (
-    <header className="@container sticky top-0 z-50 flex h-(--app-header-height) w-full shrink-0 items-center gap-2 border-b bg-background px-2">
+    <header className="@container sticky top-0 z-50 flex h-(--app-header-height) w-full shrink-0 items-center gap-3 border-b bg-background px-2 md:px-4">
       <span className="relative inline-flex empty:hidden">
         <CustomTrigger place="navbar" />
         <OfflineDot />
       </span>
       <StatusAnnouncer />
-      <div className="flex min-w-0 items-center gap-2 @3xl:gap-3">
+      <div className={cn('flex min-w-0 items-center gap-2 @3xl:gap-3', !name && 'shrink-0')}>
         {hasCustomLogo ? (
           <Logo className="h-7 max-w-28 object-contain @3xl:max-w-44" />
         ) : (
           <img
             alt=""
-            className="h-6 w-auto shrink-0 rounded-sm bg-rdc-paper @3xl:h-10"
+            className="h-5 w-auto shrink-0 rounded-sm bg-rdc-paper @xs:h-6 @3xl:h-10"
             height={251}
             src={`${import.meta.env.BASE_URL}rdc/logo-header-3.png`}
             width={1080}
@@ -57,8 +58,8 @@ export const AppHeader = memo(function AppHeader({ actions }: { actions?: ReactN
           </>
         )}
       </div>
-      <div className="ms-auto flex shrink-0 items-center gap-1.5">
-        <CommandPalette />
+      <CommandPalette />
+      <div className="ms-auto flex items-center gap-1.5">
         {actions}
         <NavUser
           trigger={

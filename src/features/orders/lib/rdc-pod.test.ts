@@ -1,4 +1,6 @@
-import { expect, it } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { podProductOptions } from '@/features/orders/api/queries';
 import { groupPodLines, shippedDoses } from '@/features/orders/lib/pod-lines';
 import {
   POD_ERRORS,
@@ -6,6 +8,8 @@ import {
   validatePodFooter,
   validatePodLine,
 } from '@/features/orders/lib/pod-validation';
+
+import { client } from '@/integrations/axios';
 
 const timeZone = 'Africa/Kinshasa';
 const now = new Date('2026-11-12T23:30:00Z');
@@ -40,7 +44,7 @@ it('converts known packs and net content to doses, including zero', () => {
   expect(shippedDoses(null, 12)).toBeNull();
 });
 
-it('uses each orderable version for doses, including a line without a lot', () => {
+it('uses each orderable version for shipped packs and doses even when there is no lot', async () => {
   const product = (versionNumber: number, netContent: number) => ({
     id: 'product',
     meta: { versionNumber },
@@ -49,7 +53,7 @@ it('uses each orderable version for doses, including a line without a lot', () =
   const lines = [1, 2].map((versionNumber) => ({
     id: String(versionNumber),
     orderable: { id: 'product', versionNumber },
-    lot: versionNumber === 1 ? { id: 'lot' } : null,
+    lot: null,
     quantityAccepted: null,
     quantityRejected: null,
     vvmStatus: null,
@@ -57,14 +61,22 @@ it('uses each orderable version for doses, including a line without a lot', () =
     rejectionReasonId: null,
     notes: null,
   }));
+  const post = vi.spyOn(client, 'post').mockResolvedValue({
+    data: { content: [product(1, 10), product(2, 20)], totalPages: 1 },
+  });
+  onTestFinished(() => post.mockRestore());
+  const products = await new QueryClient().fetchQuery(podProductOptions({ lineItems: lines }));
   const [group] = groupPodLines(
-    [{ orderable: product(1, 10), orderedQuantity: 6 }],
+    [{ orderable: { id: 'product' }, orderedQuantity: 6 }],
     lines,
-    lines.map((line) => ({ ...line, quantityShipped: 3 })),
+    lines.map((line, index) => ({ ...line, quantityShipped: index + 3 })),
     {},
-    [product(1, 10), product(2, 20)],
+    products,
   );
-  expect(group.products[0].lines.map((line) => line.quantityShippedInDoses)).toEqual([30, 60]);
+  expect(group.products[0].lines).toMatchObject([
+    { quantityShipped: 3, quantityShippedInDoses: 30 },
+    { quantityShipped: 4, quantityShippedInDoses: 80 },
+  ]);
 });
 
 it.each(['STAGE_3', 'STAGE_4'])('accepts RDC VVM %s when confirming a delivery', (vvm) => {

@@ -440,9 +440,11 @@ describe('ProductLotPicker with approved products', () => {
     expect(await screen.findByRole('combobox', { name: 'Lot Code' })).toHaveTextContent(
       'Add New Lot',
     );
-    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    const code = screen.getByRole('textbox', { name: 'New Lot Code' });
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(code).toHaveAccessibleDescription('This field is required');
     expect(onAdd).not.toHaveBeenCalled();
-    await user.type(screen.getByRole('textbox', { name: 'New Lot Code' }), 'new-1');
+    await user.type(code, 'new-1');
     await user.click(screen.getByRole('button', { name: 'Open Calendar Expiry Date' }));
     await user.selectOptions(
       await screen.findByRole('combobox', { name: 'Choose the Year' }),

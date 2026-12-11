@@ -93,7 +93,7 @@ export function useShipmentRow(props: ShipmentGridProps, row: ShipmentDisplayRow
   const quantity = row.group
     ? groupQuantities(
         row.ordered ?? 0,
-        selectedLines.map((item) => ({
+        row.group.lines.map((item) => ({
           stockOnHand: item.stockOnHand,
           fill: numericFill(values[shipmentFieldKey(item.key)]?.fill ?? ''),
           netContent: item.product.netContent,
