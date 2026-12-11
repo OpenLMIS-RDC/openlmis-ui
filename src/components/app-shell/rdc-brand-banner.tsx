@@ -10,7 +10,7 @@ export function RdcBrandBanner() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-4">
       {hasCustomLogo ? (
-        <Logo className="h-10 max-w-44 object-contain" />
+        <Logo alt="" className="h-10 max-w-44 object-contain" />
       ) : (
         <img
           alt=""

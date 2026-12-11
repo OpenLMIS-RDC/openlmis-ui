@@ -275,7 +275,7 @@ describe('applyBranding', () => {
 });
 
 describe('getAppName', () => {
-  it('is the configured name, or OpenLMIS', () => {
+  it('is the configured name, or RDC OpenLMIS', () => {
     expect(getAppName(DEFAULT_APP_CONFIGURATION)).toBe('RDC OpenLMIS');
     expect(getAppName(parseAppConfiguration(stored))).toBe('SIGECA');
   });
