@@ -55,11 +55,7 @@ export const Route = createFileRoute('/(protected)/_protected/reports_/$module/$
       );
       assertSessionScope(scope);
       for (const field of classifyParameters(template.templateParameters, apiBase())) {
-        if (
-          field.kind === 'choice' &&
-          field.source.type === 'lookup' &&
-          field.source.dependencies.length === 0
-        )
+        if (field.kind === 'choice' && field.source.type === 'lookup')
           queryClient.prefetchQuery(reportParameterOptionsOptions(userId, field.source.lookup, {}));
       }
       return { userId };
@@ -85,7 +81,7 @@ function GenerateReportHeader({ title }: { title?: string }) {
               <Skeleton fill inline />
             </span>
           ) : (
-            <bdi>{title}</bdi>
+            t('reports.generate.heading', { name: title })
           )}
         </WorkspaceTitle>
         <WorkspaceDescription>{t('reports.generate.description')}</WorkspaceDescription>

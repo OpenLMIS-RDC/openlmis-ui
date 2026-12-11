@@ -25,19 +25,19 @@ const API_PATH = /^\/api(?:\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+$/;
 
 /** The API-relative path of a template's lookup, or null when it could leave the configured API. */
 export function lookupPath(expression: string, { baseURL, origin }: ApiBase): string | null {
-  if (!API_PATH.test(expression)) return null;
-  const path = expression.slice('/api'.length);
-  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return null;
+  const queryStart = expression.indexOf('?');
+  const pathname = queryStart === -1 ? expression : expression.slice(0, queryStart);
+  if (!API_PATH.test(pathname) || /[\s#]/.test(expression)) return null;
+  const path = pathname.slice('/api'.length);
   try {
     const base = new URL(`${baseURL.replace(/\/+$/, '')}/`, origin);
     const target = new URL(`${base.pathname}${path.slice(1)}`, base);
-    if (target.origin !== base.origin) return null;
-    if (target.pathname !== `${base.pathname}${path.slice(1)}`) return null;
-    if (target.search || target.hash) return null;
+    if (target.origin !== base.origin || target.pathname !== `${base.pathname}${path.slice(1)}`)
+      return null;
   } catch {
     return null;
   }
-  return path;
+  return expression.slice('/api'.length);
 }
 
 /** Legacy sends level 2 whenever the template stores a body, whatever it says, and `{}` otherwise. */
@@ -87,7 +87,7 @@ export function lookupItems(data: unknown): unknown[] {
   throw new Error('The server returned choices in an unknown shape.');
 }
 
-const choiceText = (value: unknown) =>
+export const choiceText = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
     ? String(value)
     : '';

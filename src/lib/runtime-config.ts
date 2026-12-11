@@ -3,6 +3,7 @@ import { create } from 'zustand';
 type RuntimeConfig = {
   reportingModules?: string[];
   supersetUrl?: string;
+  googleAnalyticsGa4Tag?: string;
   legacySupersetUrl?: string;
   defaultIssueReasonId?: string;
   defaultReceiveReasonId?: string;
@@ -54,6 +55,7 @@ export async function loadRuntimeConfig(): Promise<void> {
       reportingModules,
       supersetUrl,
       legacySupersetUrl,
+      googleAnalyticsGa4Tag,
     } = parsed as Record<string, unknown>;
     useRuntimeConfigStore.setState({
       reportingModules: asString(reportingModules)
@@ -62,6 +64,7 @@ export async function loadRuntimeConfig(): Promise<void> {
         .filter((module) => /^[a-zA-Z][\w-]*$/.test(module)),
       supersetUrl: asString(supersetUrl),
       legacySupersetUrl: asString(legacySupersetUrl),
+      googleAnalyticsGa4Tag: asString(googleAnalyticsGa4Tag),
       defaultIssueReasonId: asString(defaultIssueReasonId),
       defaultReceiveReasonId: asString(defaultReceiveReasonId),
       kitUnpackReasonId: asString(kitUnpackReasonId),
@@ -129,4 +132,8 @@ export function getKitUnpackReasonIds() {
     unpackedFromKitReasonId:
       config.unpackedFromKitReasonId || asString(import.meta.env.VITE_UNPACKED_FROM_KIT_REASON_ID),
   };
+}
+
+export function getGoogleAnalyticsTag(): string | undefined {
+  return useRuntimeConfigStore.getState().googleAnalyticsGa4Tag;
 }

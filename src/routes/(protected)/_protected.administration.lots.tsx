@@ -1,11 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BoxesIcon } from 'lucide-react';
+import { BoxesIcon, PlusIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListError } from '@/components/app-shell/list-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Workspace,
+  WorkspaceActions,
   WorkspaceContent,
   WorkspaceDescription,
   WorkspaceHeader,
@@ -67,7 +70,7 @@ function LotsPage() {
 
   return (
     <Workspace>
-      <LotsHeader />
+      <LotsHeader onAdd={() => openDialog({ lot: 'new' })} />
       <WorkspaceContent>
         <div className="flex flex-col gap-4 @4xl/main:gap-6" ref={measure}>
           <LotsToolbar
@@ -113,7 +116,7 @@ function LotsPage() {
   );
 }
 
-function LotsHeader() {
+function LotsHeader({ onAdd }: { onAdd?: () => void }) {
   const { t } = useTranslation();
   return (
     <WorkspaceHeader>
@@ -124,6 +127,18 @@ function LotsHeader() {
         <WorkspaceTitle>{t('lots.title')}</WorkspaceTitle>
         <WorkspaceDescription>{t('lots.page-description')}</WorkspaceDescription>
       </WorkspaceHeading>
+      <WorkspaceActions>
+        {onAdd ? (
+          <Button size="lg" onClick={onAdd}>
+            <PlusIcon data-icon="inline-start" />
+            {t('adminLotAdd.addLot')}
+          </Button>
+        ) : (
+          <div className="h-9 w-28">
+            <Skeleton fill />
+          </div>
+        )}
+      </WorkspaceActions>
     </WorkspaceHeader>
   );
 }
