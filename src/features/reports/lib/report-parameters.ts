@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isEditableDateValue, toDateValue } from '@/components/form/date-value';
 import {
   type ApiBase,
   type ReportChoice,
@@ -18,7 +19,7 @@ export const REPORT_FORMATS = [
   'html',
 ] as const satisfies readonly ReportFormat[];
 
-export type ReportDependency = { parentKey: string; placeholder: string };
+export type ReportDependency = { parentKey: string; placeholder: string; property?: string };
 
 export type ReportChoiceSource =
   | { type: 'static'; options: ReportChoice[] }
@@ -59,9 +60,11 @@ function choiceSource(
   const dependencies = parameter.dependencies ?? [];
   if (dependencies.length > 0 || parameter.selectExpression) {
     const lookup = toLookup(parameter, api);
-    const parents = dependencies.map(({ dependency, placeholder }) => {
+    const parents = dependencies.map(({ dependency, placeholder, property }) => {
       const parentKey = dependency && dependency !== parameter.name && keys.get(dependency);
-      return parentKey && placeholder ? { parentKey, placeholder } : undefined;
+      return parentKey && placeholder
+        ? { parentKey, placeholder, ...(property && { property }) }
+        : undefined;
     });
     if (!lookup || parents.some((parent) => !parent)) return { type: 'unsupported' };
     return { type: 'lookup', lookup, dependencies: parents as ReportDependency[] };
@@ -118,7 +121,11 @@ function fieldSchema(field: ReportField) {
         optional: !field.required,
       },
     );
-  if (field.kind === 'date') return dateValue({ optional: !field.required, required: REQUIRED });
+  if (field.kind === 'date')
+    return dateValue({ optional: !field.required, required: REQUIRED }).refine(
+      (value) => !isEditableDateValue(value) || value <= toDateValue(new Date()),
+      'reports.generate.date-in-future',
+    );
   const value = z.string().nullable();
   return field.required ? value.refine((text) => Boolean(text), REQUIRED) : value;
 }

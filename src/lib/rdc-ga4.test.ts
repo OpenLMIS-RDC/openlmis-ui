@@ -1,0 +1,38 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { loadGoogleAnalytics } from '@/lib/google-analytics';
+import { getGoogleAnalyticsTag, loadRuntimeConfig } from '@/lib/runtime-config';
+
+const selector = 'script[src^="https://www.googletagmanager.com/gtag/js"]';
+
+afterEach(() => {
+  document.querySelector(selector)?.remove();
+  vi.unstubAllGlobals();
+});
+
+it('ignores a non-GA4 tag and initializes an opt-in runtime tag once', async () => {
+  for (const tag of [undefined, '', 'UA-123', 'undefined']) loadGoogleAnalytics(tag);
+  expect(document.querySelector(selector)).toBeNull();
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        googleAnalyticsGa4Tag: 'G-RDC123',
+        featureFlags: { GOOGLE_ANALYTICS_GA4_TAG: 'G-WRONG' },
+      }),
+    ),
+  );
+  await loadRuntimeConfig();
+  const tag = getGoogleAnalyticsTag();
+  loadGoogleAnalytics(tag);
+  loadGoogleAnalytics(tag);
+  expect(document.querySelectorAll(selector)).toHaveLength(1);
+  expect(document.querySelector<HTMLScriptElement>(selector)?.src).toBe(
+    'https://www.googletagmanager.com/gtag/js?id=G-RDC123',
+  );
+  const queue = Reflect.get(window, 'dataLayer') as IArguments[];
+  expect(queue.map((command) => Array.from(command))).toEqual([
+    ['js', expect.any(Date)],
+    ['config', 'G-RDC123'],
+  ]);
+});

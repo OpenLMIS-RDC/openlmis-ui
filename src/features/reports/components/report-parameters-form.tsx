@@ -18,7 +18,10 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { apiBase } from '@/features/reports/api/api';
 import { useReportGeneration } from '@/features/reports/components/report-delivery';
-import { ReportParameterField } from '@/features/reports/components/report-parameter-field';
+import {
+  ReportParameterField,
+  type ReportSelections,
+} from '@/features/reports/components/report-parameter-field';
 import {
   classifyParameters,
   emptyReportValues,
@@ -40,6 +43,7 @@ export function ReportParametersForm({ template, module, userId }: Props) {
   const { t } = useTranslation();
   const formRef = useRef<HTMLFormElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
+  const [selections, setSelections] = useState<ReportSelections>({});
   const [invalidOpen, setInvalidOpen] = useState(false);
   const fields = useMemo(
     () => classifyParameters(template.templateParameters, apiBase()),
@@ -96,7 +100,14 @@ export function ReportParametersForm({ template, module, userId }: Props) {
                   data-tour={index === 0 ? TOUR_ANCHORS.reportFirstOption : undefined}
                   key={field.key}
                 >
-                  <ReportParameterField form={form} field={field} fields={fields} userId={userId} />
+                  <ReportParameterField
+                    form={form}
+                    field={field}
+                    fields={fields}
+                    userId={userId}
+                    selections={selections}
+                    setSelections={setSelections}
+                  />
                 </div>
               ))}
             </div>

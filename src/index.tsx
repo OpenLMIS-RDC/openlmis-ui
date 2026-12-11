@@ -12,10 +12,11 @@ import { router } from '@/integrations/tanstack-router';
 import { loadAppConfiguration } from '@/lib/app-configuration';
 import { startApplyingAppConfiguration } from '@/lib/apply-app-configuration';
 import { getFlag } from '@/lib/feature-flags';
+import { loadGoogleAnalytics } from '@/lib/google-analytics';
 import { seedOnline } from '@/lib/online';
 import { isSignInPage } from '@/lib/redirect';
 import { reportCaughtError } from '@/lib/report-error';
-import { loadRuntimeConfig } from '@/lib/runtime-config';
+import { getGoogleAnalyticsTag, loadRuntimeConfig } from '@/lib/runtime-config';
 import { registerServiceWorker } from '@/lib/service-worker';
 
 const root = document.getElementById('root');
@@ -26,6 +27,7 @@ const runtimeConfig = loadRuntimeConfig();
 const configuration = loadAppConfiguration(runtimeConfig.then(() => getFlag('SYSTEM_SETTINGS')));
 startApplyingAppConfiguration();
 await Promise.all([initI18n(), runtimeConfig, configuration]);
+loadGoogleAnalytics(getGoogleAnalyticsTag());
 
 // Before the router guards read the store, so a legacy session lands on /home.
 syncLegacySession();

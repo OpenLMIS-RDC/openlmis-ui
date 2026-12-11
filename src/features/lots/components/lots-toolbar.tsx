@@ -22,8 +22,7 @@ const SEARCH_DELAY = 300;
 
 const toOption = (orderable: Orderable) => ({
   value: orderable.id,
-  label: productName(orderable),
-  description: orderable.productCode,
+  label: `${productName(orderable)} (${orderable.productCode})`,
 });
 
 type LotsToolbarProps = {
@@ -118,12 +117,13 @@ function ProductFilter({ value, onValueChange }: ProductFilterProps) {
   const searching = typed.trim() !== query || results.isFetching;
 
   const options = useMemo(() => {
-    const found = (results.data?.content ?? []).map(toOption);
-    if (!value) return found;
-    const others = found.filter((option) => option.value !== value);
+    const found = (results.data?.content ?? [])
+      .toSorted((a, b) => a.productCode.localeCompare(b.productCode))
+      .map(toOption);
+    if (!value || found.some((option) => option.value === value)) return found;
     const named = picked.data?.find((orderable) => orderable.id === value);
-    if (named) return [toOption(named), ...others];
-    return picked.isPending ? others : [{ value, label: t('lots.unknown-product') }, ...others];
+    if (named) return [toOption(named), ...found];
+    return picked.isPending ? found : [{ value, label: t('lots.unknown-product') }, ...found];
   }, [results.data, picked.data, picked.isPending, value, t]);
 
   const status =

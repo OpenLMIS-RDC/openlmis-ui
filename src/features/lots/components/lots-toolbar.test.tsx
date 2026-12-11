@@ -107,7 +107,7 @@ describe('LotsToolbar', () => {
     );
     await openFilters();
 
-    expect(await screen.findByDisplayValue('Acetylsalicylic Acid')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Acetylsalicylic Acid (C1)')).toBeInTheDocument();
     expect(fetchOrderablesByIds).toHaveBeenCalledWith([acid.id]);
   });
 
@@ -260,11 +260,11 @@ describe('LotsToolbar', () => {
       expect(screen.queryByRole('option', { name: /Glibenclamide/ })).not.toBeInTheDocument(),
     );
     await user.click(await screen.findByRole('option', { name: /Acetylsalicylic Acid/ }));
-    await waitFor(() => expect(product).toHaveValue('Acetylsalicylic Acid'));
+    await waitFor(() => expect(product).toHaveValue('Acetylsalicylic Acid (C1)'));
     await waitFor(() => expect(product).toHaveAttribute('aria-expanded', 'false'));
     await user.click(product);
     expect(await screen.findByRole('option', { name: /Glibenclamide/ })).toBeInTheDocument();
-    expect(product).toHaveValue('Acetylsalicylic Acid');
+    expect(product).toHaveValue('Acetylsalicylic Acid (C1)');
 
     expect(fetchOrderables).not.toHaveBeenCalledWith({ name: 'Acetylsalicylic Acid', code: '' });
   });
@@ -300,7 +300,7 @@ describe('LotsToolbar', () => {
     await user.click(product);
     expect(await screen.findByRole('option', { name: /Glibenclamide/ })).toBeInTheDocument();
 
-    expect(product).toHaveValue('Acetylsalicylic Acid');
+    expect(product).toHaveValue('Acetylsalicylic Acid (C1)');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(product).toHaveAttribute('aria-expanded', 'false'));
     expect(screen.getByRole('button', { name: 'Clear lots.product' })).toBeInTheDocument();

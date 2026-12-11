@@ -1,5 +1,6 @@
 {
   "reportingModules": "${REPORTING_SERVICES}",
+  "googleAnalyticsGa4Tag": "${GOOGLE_ANALYTICS_GA4_TAG}",
   "supersetUrl": "${SUPERSET_URL}",
   "legacySupersetUrl": "${LEGACY_SUPERSET_URL}",
   "defaultIssueReasonId": "${DEFAULT_ISSUE_REASON_ID}",

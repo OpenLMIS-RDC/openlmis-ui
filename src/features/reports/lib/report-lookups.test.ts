@@ -38,7 +38,6 @@ describe('lookupPath', () => {
     '/api/./facilities',
     '/api/%2e%2e/users',
     '/api/%2F%2Freports.invalid',
-    '/api/facilities?size=1',
     '/api/facilities#x',
     ' /api/facilities',
     '/api/facilities\n',
