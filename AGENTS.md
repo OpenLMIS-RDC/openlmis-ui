@@ -174,6 +174,8 @@ Reasons do.
 
 ### Internationalization (i18next)
 
+- Keep RDC's French-only `requisition.columnLabel.*`, `requisition.columnDescription.*` and `reportParameter.*` keys exclusively in `fr.json`.
+
 Catalogs are runtime-fetched static assets in `public/locales/<lang>.json` using
 `i18next-http-backend`. Deployments can correct strings without rebuilding.
 `src/index.tsx` awaits `initI18n()` before rendering, so raw keys never paint.

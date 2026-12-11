@@ -17,7 +17,13 @@ const line = (lotCode: string, manufactureDate?: string) => ({
   ...newEventLine(
     {
       orderable,
-      lot: { lotCode, manufactureDate, expirationDate: null, tradeItemId: 'trade' },
+      lot: {
+        lotCode,
+        manufactureDate,
+        expirationDate: null,
+        tradeItemId: 'trade',
+        manuallyEntered: true,
+      },
       stockOnHand: 0,
     },
     undefined,

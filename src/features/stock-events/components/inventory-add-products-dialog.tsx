@@ -403,10 +403,7 @@ function AddProductsForm({
           </fieldset>
           <Button
             type="button"
-            disabled={
-              !lotItems.some((item) => item.value === picked.lotId) ||
-              (picked.lotId === NEW && !picked.lotCode.trim())
-            }
+            disabled={!!picked.productId && lotItems.length === 0}
             onClick={() => void selection.handleSubmit()}
           >
             {t('stock-events.add')}

@@ -41,3 +41,34 @@ it('keeps the selected product so the next lot can be added directly', async () 
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   expect(screen.getByText('Second Batch')).toBeInTheDocument();
 });
+
+it('validates a blank new lot code when Add is clicked', async () => {
+  const user = userEvent.setup();
+  render(
+    <InventoryAddProductsDialog
+      eligible={[
+        {
+          orderable: {
+            id: 'product',
+            productCode: 'P',
+            fullProductName: 'Product',
+            description: null,
+            identifiers: { tradeItem: 'trade' },
+          },
+          lot: null,
+          stockOnHand: null,
+        },
+      ]}
+      listed={[]}
+      canManageLots
+      unit="DOSES"
+      onClose={vi.fn()}
+      onAdd={vi.fn()}
+    />,
+  );
+  const code = await screen.findByRole('textbox', { name: 'physical-inventory.new-lot-code' });
+  const add = screen.getByRole('button', { name: 'stock-events.add' });
+  expect(add).toBeEnabled();
+  await user.click(add);
+  expect(code).toHaveAttribute('aria-invalid', 'true');
+});

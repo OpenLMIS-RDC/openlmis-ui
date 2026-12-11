@@ -52,9 +52,7 @@ it('lets View restore all optional Issue columns on a phone', () => {
 
 it('keeps Product Code out of measured fit only where the kind asks', () => {
   const eligible = (kind: 'unpack' | 'issue' | 'receive') =>
-    eventFitColumns(kind)
-      .filter((column) => !('keepInFit' in column && column.keepInFit))
-      .map(({ id }) => id);
+    eventFitColumns(kind).map(({ id }) => id);
   expect(eligible('unpack')).toEqual(['packSize', 'total', 'expiry']);
   for (const kind of ['issue', 'receive'] as const) {
     expect(eligible(kind)).toEqual(['productCode', 'packSize', 'total', 'expiry']);

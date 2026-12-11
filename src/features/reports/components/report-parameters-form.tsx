@@ -24,6 +24,7 @@ import {
   ReportParameterField,
   type ReportSelections,
 } from '@/features/reports/components/report-parameter-field';
+import { projectOptions } from '@/features/reports/lib/report-lookups';
 import {
   classifyParameters,
   emptyReportValues,
@@ -57,8 +58,11 @@ export function ReportParametersForm({ template, module, userId }: Props) {
     fields.map((field): ReportField => {
       if (field.kind !== 'choice' || field.source.type !== 'lookup' || !field.source.emptyInput)
         return field;
-      const { queryKey } = reportParameterOptionsOptions(userId, field.source.lookup, {});
-      return queryClient.getQueryData(queryKey)?.length === 0
+      const { lookup } = field.source;
+      const { queryKey } = reportParameterOptionsOptions(userId, lookup, {});
+      const records = queryClient.getQueryData(queryKey);
+      return records &&
+        projectOptions(records, lookup.valueProperty, lookup.labelProperty).length === 0
         ? { ...field, kind: field.source.emptyInput }
         : field;
     });

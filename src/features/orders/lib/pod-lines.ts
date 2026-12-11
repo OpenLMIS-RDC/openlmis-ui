@@ -8,13 +8,13 @@ export type PodGridLine = PodLine & {
 export type PodProductGroup = { product: OrderProduct; collapsed: boolean; lines: PodGridLine[] };
 export type PodLineGroup = { orderLine: PodOrderLine | null; products: PodProductGroup[] };
 export function shippedQuantity(line: PodLine, shipmentLines: readonly PodShipmentLine[]) {
-  const matchesLot = (item: PodShipmentLine) =>
-    item.orderable.id === line.orderable.id && (item.lot?.id ?? null) === (line.lot?.id ?? null);
-  const shipped =
+  return (
     shipmentLines.find(
-      (item) => matchesLot(item) && item.orderable.versionNumber === line.orderable.versionNumber,
-    ) ?? shipmentLines.find((item) => matchesLot(item) && item.orderable.versionNumber == null);
-  return shipped?.quantityShipped ?? null;
+      (item) =>
+        item.orderable.id === line.orderable.id &&
+        (item.lot?.id ?? null) === (line.lot?.id ?? null),
+    )?.quantityShipped ?? null
+  );
 }
 export function shippedDoses(
   quantityShipped: number | null,
@@ -50,20 +50,11 @@ export function groupPodLines(
         };
         groups.set(id, group);
       }
-      const matchesVersion = (product: OrderProduct) =>
-        product.id === id && product.meta?.versionNumber === line.orderable.versionNumber;
-      const packProduct = products.find(matchesVersion);
-      const orderedProduct = orderLine?.orderable;
-      const netContent = packProduct
-        ? packProduct.netContent
-        : orderedProduct && matchesVersion(orderedProduct)
-          ? orderedProduct.netContent
-          : undefined;
       const quantityShipped = shippedQuantity(line, shipmentLines);
       group.lines.push({
         ...line,
         quantityShipped,
-        quantityShippedInDoses: shippedDoses(quantityShipped, netContent),
+        quantityShippedInDoses: shippedDoses(quantityShipped, group.product.netContent),
       });
     }
     return [...groups.values()].sort((a, b) => byName(a.product, b.product));

@@ -17,7 +17,9 @@ Trigger this skill when:
 
 ## Core principle
 
-`en.json` is the king. Every other language file in `public/locales/` must match its key set exactly: no stale keys, no missing keys. Existing translations are preserved (never overwritten), so the user can manually tweak a translation and trust that future syncs won't clobber it.
+`en.json` defines the shared key set for every language in `public/locales/`. Keep existing translations and add any missing shared keys.
+
+The RDC fork keeps `requisition.columnLabel.*`, `requisition.columnDescription.*` and `reportParameter.*` exclusively in `fr.json`. Preserve these keys and their translations.
 
 ## Procedure
 
@@ -53,7 +55,7 @@ For each target file:
 2. Build the new content by iterating over keys in `en.json`:
    - If the key exists in the target file, **copy the existing translation unchanged**.
    - If the key is missing, translate the English value into the target language and add it.
-3. Keys only present in the target (stale) are naturally dropped because they're never copied.
+3. Copy the French-only RDC keys unchanged when syncing `fr.json`. Drop other keys absent from `en.json`.
 4. Write the new content back using the Write tool (full replace is simpler than surgical edits and `sort-messages` will normalize formatting anyway).
 
 ### Step 4: Preserve translation-value format

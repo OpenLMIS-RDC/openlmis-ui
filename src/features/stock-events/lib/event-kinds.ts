@@ -126,7 +126,14 @@ export type EventKindConfig = {
   width: 'default' | 'wide';
   columnFit: 'thresholds' | 'measured';
   twoLineSelectMinWidth: number | null;
-  measuredFitKeep: readonly ('productCode' | 'packSize' | 'total' | 'expiry')[];
+  measuredFitKeep: readonly (
+    | 'productCode'
+    | 'packSize'
+    | 'total'
+    | 'expiry'
+    | 'manufactureDate'
+    | 'manufacturer'
+  )[];
   products: EventProducts;
   print: EventPrintCopy | null;
   counterparty: 'none' | CounterpartySide;
@@ -220,7 +227,7 @@ export const EVENT_KINDS = {
     width: 'wide',
     columnFit: 'measured',
     twoLineSelectMinWidth: 1100,
-    measuredFitKeep: [],
+    measuredFitKeep: ['manufactureDate', 'manufacturer'],
     products: { from: 'stock-cards', cardFilter: issuableCards },
     print: {
       title: 'stock-issue.print-title',
@@ -275,7 +282,7 @@ export const EVENT_KINDS = {
     width: 'wide',
     columnFit: 'measured',
     twoLineSelectMinWidth: 1100,
-    measuredFitKeep: [],
+    measuredFitKeep: ['manufactureDate', 'manufacturer'],
     products: { from: 'approved-products' },
     print: {
       title: 'stock-receive.print-title',
@@ -345,7 +352,7 @@ export const EVENT_KINDS = {
     scanning: false,
     columnFit: 'measured',
     twoLineSelectMinWidth: null,
-    measuredFitKeep: ['productCode'],
+    measuredFitKeep: ['productCode', 'manufactureDate', 'manufacturer'],
     width: 'default',
     products: { from: 'stock-cards', cardFilter: kitCards },
     print: null,

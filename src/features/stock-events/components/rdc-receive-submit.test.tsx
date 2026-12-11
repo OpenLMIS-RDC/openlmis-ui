@@ -34,7 +34,7 @@ vi.mock('@/features/stock-events/lib/stock-event-delivery', async (original) => 
 
 const manufactureDate = '2025-01-15';
 
-async function openDatedReceive(facilityId: string) {
+async function openDatedReceive(facilityId: string, { canManageLots = true, typed = true } = {}) {
   const user = userEvent.setup();
   useLoginData.getState().setLoginData({
     referenceDataUserId: facilityId,
@@ -61,7 +61,13 @@ async function openDatedReceive(facilityId: string) {
   const line = newEventLine(
     {
       orderable: { id: 'product', productCode: 'P', fullProductName: 'Product' },
-      lot: { lotCode: 'A', manufactureDate, expirationDate: null, tradeItemId: 'trade' },
+      lot: {
+        lotCode: 'A',
+        manufactureDate,
+        expirationDate: null,
+        tradeItemId: 'trade',
+        ...(typed && { manuallyEntered: true as const }),
+      },
       stockOnHand: null,
     },
     undefined,
@@ -119,7 +125,7 @@ async function openDatedReceive(facilityId: string) {
       facilityTypeId="type"
       username="test"
       canViewStock
-      canManageLots
+      canManageLots={canManageLots}
       deviceDisplay={display}
       search={{}}
       onSearchChange={() => {}}
@@ -231,3 +237,25 @@ it('reconciles an existing dated lot found on a later page of the trade item loo
   }
   expect((await queue.toArray())[0].payload.lineItems[0]).toMatchObject({ lotId: 'existing' });
 });
+
+it.each([
+  { canManageLots: false, typed: false },
+  { canManageLots: true, typed: false },
+  { canManageLots: false, typed: true },
+])(
+  'queues a dated lot as nested with LOTS_MANAGE=$canManageLots and typed=$typed',
+  async (options) => {
+    const { user, confirm, post, queue, onSubmitted } = await openDatedReceive(
+      `receive-nested-${options.canManageLots}-${options.typed}`,
+      options,
+    );
+    post.mockRejectedValue(httpError(403));
+
+    await user.click(confirm);
+
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalledOnce());
+    expect(post).not.toHaveBeenCalled();
+    const [event] = await queue.toArray();
+    expect(event.payload.lineItems[0].lot).toEqual({ lotCode: 'A' });
+  },
+);

@@ -189,7 +189,11 @@ const ReportChoiceField = withForm({
           : [],
       [lookup, records],
     );
-    const emptyInput = source.type === 'lookup' && records?.length === 0 && source.emptyInput;
+    const emptyInput =
+      source.type === 'lookup' &&
+      records !== undefined &&
+      options.length === 0 &&
+      source.emptyInput;
     if (emptyInput) {
       const props = { label, description, required: field.required, controlSize: 'lg' } as const;
       return (

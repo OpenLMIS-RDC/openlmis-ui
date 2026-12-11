@@ -102,8 +102,8 @@ export const EVENT_HIDEABLE_COLUMNS = [
   { id: 'total', labelKey: 'stock-events.total-quantity', hideBelow: 1150 },
 ] as const;
 const MEASURED_HIDEABLE_COLUMNS = [
-  { id: 'manufacturer', labelKey: 'stock-events.manufacturer', keepInFit: true },
-  { id: 'manufactureDate', labelKey: 'lots.manufacture-date', keepInFit: true },
+  { id: 'manufacturer', labelKey: 'stock-events.manufacturer' },
+  { id: 'manufactureDate', labelKey: 'lots.manufacture-date' },
   { id: 'productCode', labelKey: 'stock-events.product-code' },
   { id: 'packSize', labelKey: 'stock-events.pack-size' },
   { id: 'total', labelKey: 'stock-events.total-quantity' },

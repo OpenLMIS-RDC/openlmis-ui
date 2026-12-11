@@ -121,7 +121,7 @@ import {
 import { filterEventLines, pageOf } from '@/features/stock-events/lib/line-filter';
 import { eventProductOptions, productHasLots } from '@/features/stock-events/lib/products';
 import {
-  hasDatedNewLot,
+  hasDatedManualLot,
   prepareReceiveLots,
   ReceiveLotCreationError,
   ReceiveLotDraftSaveError,
@@ -512,7 +512,7 @@ export function EventEditor({
   const filtered = useMemo(() => lines.filter((line) => matches.has(line.key)), [lines, matches]);
   const measured = config.columnFit === 'measured';
   const columns = useFitColumnVisibility(
-    measured ? fitColumns : hideableColumns,
+    measured && !cards ? fitColumns : hideableColumns,
     [choices, setChoices],
     region,
     cards ? undefined : width,
@@ -535,6 +535,7 @@ export function EventEditor({
       ...lineOptions,
       productHasLots: hasLotsOfProduct,
     });
+    if (isNewLot(next.lot)) next.lot = { ...next.lot, manuallyEntered: true };
     lastAdded.current = next;
     form.setFieldValue('lines', (current) => [next, ...current]);
     clearFilter();
@@ -568,7 +569,9 @@ export function EventEditor({
       description: t('stock-receive.dated-lots-connection-required'),
     });
   const needsDatedLotCreation = () =>
-    config.newLots === 'manual-and-scan' && hasDatedNewLot(form.state.values.lines);
+    canManageLots &&
+    config.newLots === 'manual-and-scan' &&
+    hasDatedManualLot(form.state.values.lines);
   const submit = async () => {
     if (!mutation.isCurrent()) return;
     if (!isOnline() && needsDatedLotCreation()) {
@@ -665,7 +668,7 @@ export function EventEditor({
     const submitDatedReceive = async () => {
       assertSessionScope(scope);
       const lines = form.state.values.lines;
-      if (!hasDatedNewLot(lines)) return send(lines);
+      if (!hasDatedManualLot(lines)) return send(lines);
       if (!isOnline()) throw new DatedReceiveOffline();
       if (deviceDraft) await draft.verifySaved();
       assertSessionScope(scope);

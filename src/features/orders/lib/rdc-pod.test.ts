@@ -44,7 +44,7 @@ it('converts known packs and net content to doses, including zero', () => {
   expect(shippedDoses(null, 12)).toBeNull();
 });
 
-it('uses each orderable version for shipped packs and doses even when there is no lot', async () => {
+it('uses core shipped packs and the product group net content across versions', async () => {
   const product = (versionNumber: number, netContent: number) => ({
     id: 'product',
     meta: { versionNumber },
@@ -74,8 +74,8 @@ it('uses each orderable version for shipped packs and doses even when there is n
     products,
   );
   expect(group.products[0].lines).toMatchObject([
-    { quantityShipped: 3, quantityShippedInDoses: 30 },
-    { quantityShipped: 4, quantityShippedInDoses: 80 },
+    { quantityShipped: 3, quantityShippedInDoses: 60 },
+    { quantityShipped: 3, quantityShippedInDoses: 60 },
   ]);
 });
 

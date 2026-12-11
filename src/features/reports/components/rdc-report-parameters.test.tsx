@@ -101,7 +101,7 @@ it('blocks report generation for a future date typed into an optional date field
 it.each([
   ['java.lang.String', 'F-01'],
   ['java.lang.Integer', '١٢'],
-])('allows a required %s value when a standalone lookup is empty', async (dataType, value) => {
+])('allows a required %s when there are no usable lookup options', async (dataType, value) => {
   const user = userEvent.setup();
   useLoginData.setState({ referenceDataUserId: 'user-1' });
   const open = vi.spyOn(window, 'open').mockReturnValue(null);
@@ -109,7 +109,9 @@ it.each([
     useLoginData.setState({ referenceDataUserId: null });
     open.mockRestore();
   });
-  vi.mocked(fetchParameterOptions).mockResolvedValue([]);
+  vi.mocked(fetchParameterOptions).mockResolvedValue(
+    dataType === 'java.lang.Integer' ? [{ id: 'missing-value' }, { name: null }] : [],
+  );
   vi.mocked(generateReport).mockRejectedValue(httpError(400));
   renderReport([
     reportParameter({

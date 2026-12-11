@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { fetchTradeItemsByIds } from '@/features/reference-data/api/api';
 import { LOOKUP_STALE_TIME } from '@/features/reference-data/api/queries';
@@ -22,6 +22,7 @@ export function useLotManufacturers(lines: Parameters<typeof lotManufacturerIds>
     queryFn: () => fetchTradeItemsByIds(ids),
     enabled: online && ids.length > 0,
     staleTime: LOOKUP_STALE_TIME,
+    placeholderData: keepPreviousData,
     select: manufacturerEntries,
   });
   return useMemo(() => (online && data ? new Map(data) : EMPTY_MANUFACTURERS), [online, data]);

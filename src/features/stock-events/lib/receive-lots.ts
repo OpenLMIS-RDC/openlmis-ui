@@ -2,6 +2,7 @@ import { AxiosError, isAxiosError } from 'axios';
 import type { LotSummary } from '@/features/reference-data/lib/types';
 import { type EventLine, isNewLot } from '@/features/stock-events/lib/event-form';
 import type { InventoryLotBody } from '@/features/stock-events/lib/physical-inventory-lots';
+import type { EventLot, NewLot } from '@/features/stock-events/lib/types';
 import { isSilentApiError, serverMessageKey } from '@/lib/api-error';
 import { isOfflineError } from '@/lib/http';
 import { sameLotCode } from '@/lib/lot-code';
@@ -26,8 +27,13 @@ export class ReceiveLotDraftSaveError extends Error {
   }
 }
 
-export const hasDatedNewLot = (lines: readonly EventLine[]) =>
-  lines.some(({ lot }) => isNewLot(lot) && !!lot.manufactureDate);
+const isDatedManualLot = (
+  lot: EventLot | null | undefined,
+): lot is NewLot & { manufactureDate: string } =>
+  isNewLot(lot) && lot.manuallyEntered === true && !!lot.manufactureDate;
+
+export const hasDatedManualLot = (lines: readonly EventLine[]) =>
+  lines.some(({ lot }) => isDatedManualLot(lot));
 
 export async function prepareReceiveLots(
   lines: EventLine[],
@@ -39,7 +45,7 @@ export async function prepareReceiveLots(
   let current = lines;
   for (const { key } of lines) {
     const pending = current.find((line) => line.key === key)?.lot;
-    if (!isNewLot(pending) || !pending.manufactureDate) continue;
+    if (!isDatedManualLot(pending)) continue;
     assertSessionScope(scope);
     const matchesCode = (lot: LotSummary) =>
       !!lot.id &&
@@ -94,7 +100,7 @@ export async function prepareReceiveLots(
     };
     current = current.map((line) => {
       const candidate = line.lot;
-      return isNewLot(candidate) &&
+      return isDatedManualLot(candidate) &&
         candidate.tradeItemId === pending.tradeItemId &&
         sameLotCode(candidate.lotCode, pending.lotCode) &&
         (candidate.expirationDate ?? null) === (pending.expirationDate ?? null) &&

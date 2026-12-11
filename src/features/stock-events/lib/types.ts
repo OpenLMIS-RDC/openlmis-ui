@@ -79,6 +79,7 @@ export type NewLot = {
   expirationDate: string | null;
   manufactureDate?: string | null;
   tradeItemId: string;
+  manuallyEntered?: true;
 };
 
 export type EventLot = LotSummary | NewLot;
