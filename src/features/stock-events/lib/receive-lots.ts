@@ -50,7 +50,9 @@ export async function prepareReceiveLots(
     } catch (error) {
       assertSessionScope(scope);
       if (isSilentApiError(error)) throw error;
-      const duplicate = serverMessageKey(error)?.endsWith('lotCode.mustBeUnique');
+      const duplicate =
+        serverMessageKey(error)?.endsWith('lotCode.mustBeUnique') ||
+        (isAxiosError(error) && error.response?.status === 409);
       const unclear = isAxiosError(error) && (!error.response || error.response.status >= 500);
       if (!duplicate && !unclear) throw new ReceiveLotCreationError(pending.lotCode, error);
       const lots = await lookup(pending.tradeItemId).catch((lookupError: unknown) => {
@@ -64,6 +66,7 @@ export async function prepareReceiveLots(
       resolved = match;
     }
     const lot = {
+      ...pending,
       ...resolved,
       tradeItemId: pending.tradeItemId,
       manufactureDate: pending.manufactureDate,

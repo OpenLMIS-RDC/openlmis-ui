@@ -69,6 +69,7 @@ export function inventoryReference(
             id: lot.id,
             lotCode: lot.lotCode,
             expirationDate: lot.expirationDate,
+            manufactureDate: lot.manufactureDate,
             tradeItemId: lot.tradeItemId,
           }
         : null,

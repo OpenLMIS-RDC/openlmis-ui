@@ -42,6 +42,7 @@ import type { Reason } from '@/features/reference-data/lib/types';
 import type { EventSearch } from '@/features/stock-events/components/event-editor';
 import { ProductName } from '@/features/stock-events/components/product-name';
 import { type EventForm, useEventForm } from '@/features/stock-events/hooks/use-event-form';
+import { useLotManufacturers } from '@/features/stock-events/hooks/use-lot-manufacturers';
 import {
   changeEventCounterparty,
   changeEventReason,
@@ -54,6 +55,7 @@ import {
   EVENT_KINDS,
   type EventKindConfig,
 } from '@/features/stock-events/lib/event-kinds';
+import { lotManufacturer } from '@/features/stock-events/lib/lot-manufacturer';
 import { usePageStart } from '@/hooks/use-page-start';
 import { orEmpty, tableValue } from '@/lib/empty-value';
 import { cardQuantity, type QuantityUnit } from '@/lib/quantity';
@@ -68,6 +70,8 @@ const COLUMNS = [
   ['packSize', 'stock-events.pack-size'],
   ['lotCode', 'stock-events.lot-code'],
   ['expiry', 'stock-events.expiry-date'],
+  ['manufactureDate', 'lots.manufacture-date'],
+  ['manufacturer', 'stock-events.manufacturer'],
   ['stockOnHand', 'stock-events.stock-on-hand'],
   ['destination', 'stock-events.issue-to'],
   ['destinationComments', 'stock-events.destination-comments'],
@@ -80,19 +84,34 @@ const COLUMNS = [
   ['actions', 'stock-events.actions'],
 ] as const;
 type CellId = (typeof COLUMNS)[number][0];
-const CARD_READ_ONLY: readonly CellId[] = ['lotCode', 'expiry', 'packSize', 'stockOnHand', 'total'];
+const CARD_READ_ONLY: readonly CellId[] = [
+  'lotCode',
+  'expiry',
+  'manufactureDate',
+  'manufacturer',
+  'packSize',
+  'stockOnHand',
+  'total',
+];
 export const EVENT_HIDEABLE_COLUMNS = [
+  { id: 'manufacturer', labelKey: 'stock-events.manufacturer', hideBelow: 1250 },
+  { id: 'manufactureDate', labelKey: 'lots.manufacture-date', hideBelow: 1150 },
   { id: 'productCode', labelKey: 'stock-events.product-code', hideBelow: 1500 },
   { id: 'packSize', labelKey: 'stock-events.pack-size', hideBelow: 1400 },
   { id: 'expiry', labelKey: 'stock-events.expiry-date', hideBelow: 1250 },
   { id: 'total', labelKey: 'stock-events.total-quantity', hideBelow: 1150 },
 ] as const;
 const MEASURED_HIDEABLE_COLUMNS = [
+  { id: 'manufacturer', labelKey: 'stock-events.manufacturer' },
+  { id: 'manufactureDate', labelKey: 'lots.manufacture-date' },
   { id: 'productCode', labelKey: 'stock-events.product-code' },
   { id: 'packSize', labelKey: 'stock-events.pack-size' },
   { id: 'total', labelKey: 'stock-events.total-quantity' },
   { id: 'expiry', labelKey: 'stock-events.expiry-date' },
 ] as const;
+export const eventLotDetailColumn = (id: string) =>
+  id === 'expiry' || id === 'manufactureDate' || id === 'manufacturer';
+
 export function eventHideableColumns(kind: ConfiguredEventKind) {
   return EVENT_KINDS[kind].columnFit === 'measured'
     ? MEASURED_HIDEABLE_COLUMNS
@@ -241,6 +260,7 @@ type CellProps = {
   id: CellId;
   index: number;
   line: EventLine;
+  manufacturer?: string;
   form: EventForm;
   reasons: readonly Reason[];
   assignments?: readonly ValidAssignment[];
@@ -268,6 +288,7 @@ const LineCell = memo(function LineCell({
   id,
   index,
   line,
+  manufacturer,
   form,
   reasons,
   assignments = NO_ASSIGNMENTS,
@@ -336,6 +357,18 @@ const LineCell = memo(function LineCell({
           )}
         </bdi>
       );
+    case 'manufactureDate':
+      return (
+        <bdi>
+          {value(
+            line.lot?.manufactureDate
+              ? formatDateValue(line.lot.manufactureDate, i18n.language)
+              : null,
+          )}
+        </bdi>
+      );
+    case 'manufacturer':
+      return <bdi className="wrap-anywhere whitespace-normal">{manufacturer}</bdi>;
     case 'stockOnHand':
       return (
         <bdi className="whitespace-nowrap tabular-nums" dir="ltr">
@@ -611,7 +644,7 @@ function EventLineTotal({
   );
 }
 
-type Props = Omit<CellProps, 'id' | 'line' | 'index' | 'compactSelects'> & {
+type Props = Omit<CellProps, 'id' | 'line' | 'index' | 'compactSelects' | 'manufacturer'> & {
   lines: EventLine[];
   search: EventSearch;
   onSearchChange: SearchChange<EventSearch>;
@@ -643,6 +676,7 @@ export function EventLineTable({
   const { t, i18n } = useTranslation();
   const config = EVENT_KINDS[kind];
   const measured = config.columnFit === 'measured';
+  const manufacturers = useLotManufacturers(lines);
   const compactSelects = usesCompactEventColumns(kind, containerWidth);
   const year = today.slice(0, 4) || String(new Date().getFullYear());
   const lineIndex = useRef(new Map<string, number>());
@@ -703,7 +737,10 @@ export function EventLineTable({
                       ]}
                     />
                   )}
-                  {id === 'expiry' && <ExpirySizer year={year} language={i18n.language} />}
+                  {(id === 'expiry' || id === 'manufactureDate') && (
+                    <ExpirySizer year={year} language={i18n.language} />
+                  )}
+                  {id === 'manufacturer' && <div className="w-28" />}
                   {(id === 'destinationComments' || id === 'comments') && (
                     <div className={measured ? 'w-28' : 'w-32'} />
                   )}
@@ -731,6 +768,7 @@ export function EventLineTable({
                 id={id}
                 index={lineIndex.current.get(row.original.key) ?? -1}
                 line={row.original}
+                manufacturer={lotManufacturer(manufacturers, row.original)}
                 form={form}
                 reasons={reasons}
                 assignments={assignments}
@@ -747,6 +785,7 @@ export function EventLineTable({
     [
       kind,
       config,
+      manufacturers,
       measured,
       compactSelects,
       reasonRequired,
@@ -865,6 +904,7 @@ export function EventLineTable({
               cards
               index={lineIndex.current.get(line.key) ?? -1}
               line={line}
+              manufacturer={lotManufacturer(manufacturers, line)}
               form={form}
               reasons={reasons}
               assignments={assignments}

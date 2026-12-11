@@ -75,6 +75,7 @@ import {
   EventLineTableSkeleton,
   eventFitColumns,
   eventHideableColumns,
+  eventLotDetailColumn,
 } from '@/features/stock-events/components/event-line-table';
 import {
   EventLineToolbarActions,
@@ -452,7 +453,8 @@ export function EventEditor({
     () =>
       eventFitColumns(kind).filter(
         ({ id }) =>
-          (id !== 'total' || quantityUnit.unit === 'PACKS') && (id !== 'expiry' || hasLots),
+          (id !== 'total' || quantityUnit.unit === 'PACKS') &&
+          (!eventLotDetailColumn(id) || hasLots),
       ),
     [kind, quantityUnit.unit, hasLots],
   );
@@ -481,7 +483,9 @@ export function EventEditor({
     ],
   );
   const keyword = search.keyword ?? '';
-  const lineKeys = JSON.stringify(lines.map((line) => line.key));
+  const lineKeys = JSON.stringify(
+    lines.map(({ key, lot }) => [key, lot?.lotCode, lot?.expirationDate, lot?.manufactureDate]),
+  );
   const language = i18n.language;
   const [filter, setFilter] = useState({
     keyword: '',
@@ -902,6 +906,8 @@ export function EventEditor({
     total: quantityUnit.unit === 'PACKS' && columns.visibility.total !== false,
     lotCode: hasLots && columns.visibility.lotCode !== false,
     expiry: hasLots && columns.visibility.expiry !== false,
+    manufactureDate: hasLots && columns.visibility.manufactureDate !== false,
+    manufacturer: hasLots && columns.visibility.manufacturer !== false,
     vvm: hasVVM,
   };
   const tablePending = (
@@ -1064,7 +1070,7 @@ export function EventEditor({
                             (column) =>
                               (!cards || column.id !== 'productCode') &&
                               (column.id !== 'total' || quantityUnit.unit === 'PACKS') &&
-                              (column.id !== 'expiry' || hasLots),
+                              (!eventLotDetailColumn(column.id) || hasLots),
                           )
                           .map((column) => ({ id: column.id, label: t(column.labelKey) }))}
                       />

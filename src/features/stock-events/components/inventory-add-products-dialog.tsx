@@ -201,13 +201,7 @@ function AddProductsForm({
       );
       if ([...listed, ...items].some((item) => item.key === line.key)) return;
       itemsForm.setFieldValue('items', (current) => [...current, line]);
-      selection.reset({
-        ...value,
-        lotId: '',
-        lotCode: '',
-        expirationDate: '',
-        manufactureDate: '',
-      });
+      selection.reset();
     },
   });
   const picked = useStore(selection.store, (state) => state.values);
@@ -251,11 +245,12 @@ function AddProductsForm({
   const soleProduct = products.length === 1 ? products[0].id : undefined;
   const soleLot = picked.productId && lotItems.length === 1 ? lotItems[0].value : undefined;
   useEffect(() => {
-    if (soleProduct) selection.setFieldValue('productId', soleProduct);
-  }, [selection, soleProduct]);
+    if (soleProduct && !picked.productId) selection.setFieldValue('productId', soleProduct);
+  }, [selection, soleProduct, picked.productId]);
   useEffect(() => {
+    if (selection.state.values.productId !== picked.productId) return;
     if (soleLot && picked.lotId !== soleLot) selection.setFieldValue('lotId', soleLot);
-  }, [selection, soleLot, picked.lotId]);
+  }, [selection, soleLot, picked.lotId, picked.productId]);
   const quantityField = (line: InventoryLine, index: number) => (
     <fieldset
       className={cards ? 'min-w-0' : unit === 'PACKS' ? 'w-28' : 'w-20'}

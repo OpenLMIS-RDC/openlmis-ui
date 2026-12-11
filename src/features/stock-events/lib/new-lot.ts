@@ -36,20 +36,35 @@ const lotFields = (today: string) =>
 
 export type NewLotValues = z.infer<ReturnType<typeof lotFields>>;
 
-function draftLotWithOtherDates(
+function draftLotDateConflict(
   lines: readonly DraftLine[],
   tradeItemId: string,
-  { lotCode, expirationDate, manufactureDate }: z.infer<ReturnType<typeof lotFields>>,
+  { lotCode, expirationDate, manufactureDate }: NewLotValues,
   exceptKey?: string,
-): boolean {
-  return lines.some(
+) {
+  const match = lines.find(
     ({ key, lot }) =>
       key !== exceptKey &&
       isNewLot(lot) &&
       lot.tradeItemId === tradeItemId &&
       sameLotCode(lot.lotCode, lotCode) &&
       ((lot.expirationDate ?? '') !== expirationDate ||
-        (lot.manufactureDate ?? '') !== (manufactureDate ?? '')),
+        (lot.manufactureDate ?? '') !== manufactureDate),
+  )?.lot;
+  if (!match) return undefined;
+  return (match.expirationDate ?? '') !== expirationDate ? 'expirationDate' : 'manufactureDate';
+}
+
+function queuedManufactureConflict(
+  lots: readonly NewLot[],
+  tradeItemId: string,
+  values: NewLotValues,
+) {
+  return lots.some(
+    (lot) =>
+      lot.tradeItemId === tradeItemId &&
+      sameLotCode(lot.lotCode, values.lotCode) &&
+      (lot.manufactureDate ?? '') !== values.manufactureDate,
   );
 }
 
@@ -88,7 +103,15 @@ export function newLotSchema({
       });
       return;
     }
-    if (draftLotWithOtherDates(lines, tradeItemId, values))
+    if (queuedManufactureConflict(deviceLots, tradeItemId, values)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['manufactureDate'],
+        message: 'stock-events.lot-manufacture-conflict',
+      });
+      return;
+    }
+    if (draftLotDateConflict(lines, tradeItemId, values))
       context.addIssue({
         code: 'custom',
         path: ['lotCode'],
@@ -130,12 +153,19 @@ export function editLotSchema({
       });
       return;
     }
-    if (values.lotCode === lot.lotCode) return;
-    if (draftLotWithOtherDates(lines, lot.tradeItemId, values, lineKey))
+    const conflictingDate = queuedManufactureConflict(deviceLots, lot.tradeItemId, values)
+      ? 'manufactureDate'
+      : values.lotCode !== lot.lotCode
+        ? draftLotDateConflict(lines, lot.tradeItemId, values, lineKey)
+        : undefined;
+    if (conflictingDate)
       context.addIssue({
         code: 'custom',
-        path: ['expirationDate'],
-        message: 'stock-events.lot-expiry-conflict',
+        path: [conflictingDate],
+        message:
+          conflictingDate === 'expirationDate'
+            ? 'stock-events.lot-expiry-conflict'
+            : 'stock-events.lot-manufacture-conflict',
       });
   });
 }

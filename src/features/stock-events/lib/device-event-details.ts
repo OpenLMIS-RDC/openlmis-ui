@@ -17,7 +17,9 @@ export function deviceEventDetails(event: DeviceEvent) {
       key: line?.key ?? String(index),
       item,
       product: line?.orderable.fullProductName || item.orderableId,
-      lotCode: line?.lot?.lotCode,
+      lotCode: line?.lot?.lotCode ?? item.lot?.lotCode,
+      lot: line?.lot,
+      orderable: line?.orderable,
       productHasLots: line?.productHasLots,
       reason: event.reasons?.find((reason) => reason.id === item.reasonId)?.name,
       counterparty:

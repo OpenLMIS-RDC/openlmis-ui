@@ -1,15 +1,22 @@
 import { AxiosError } from 'axios';
 import { expect, it, vi } from 'vitest';
 import { quantityValue } from '@/components/form/quantity-value';
+import { useLoginData } from '@/features/auth/store/login-data';
 import {
   changeEventLot,
   type EventLine,
   eventPayload,
   newEventLine,
 } from '@/features/stock-events/lib/event-form';
-import { newLotSchema } from '@/features/stock-events/lib/new-lot';
+import { editLotSchema, newLotSchema } from '@/features/stock-events/lib/new-lot';
 import type { InventoryLotBody } from '@/features/stock-events/lib/physical-inventory-lots';
 import { prepareReceiveLots } from '@/features/stock-events/lib/receive-lots';
+import { createStockEventWriter } from '@/features/stock-events/lib/stock-event-autosave';
+import {
+  createStockEventContext,
+  readStockEventDraft,
+  saveStockEventDraft,
+} from '@/features/stock-events/lib/stock-event-local';
 
 const today = '2026-10-07';
 const orderable = { id: 'p', productCode: 'P', fullProductName: 'Product' };
@@ -117,4 +124,65 @@ it('rejects future dates and conflicts, and updates every matching draft lot on 
       manufactureDate: '2025-09-10',
     }).map(({ lot }) => lot?.manufactureDate),
   ).toEqual(['2025-09-10', '2025-09-10', today]);
+});
+
+it('checks a stale tab before lot creation and queues the revision with the resolved id', async () => {
+  useLoginData.getState().setLoginData({
+    referenceDataUserId: 'rdc-receive-lot-test',
+    username: 'test',
+    accessToken: 'token',
+  });
+  const context = createStockEventContext({ kind: 'receive', facilityId: 'f', programId: 'p' });
+  const original = await saveStockEventDraft(context, undefined, [line('A', today)]);
+  const active = createStockEventWriter(context, original, vi.fn());
+  const stale = createStockEventWriter(context, original, vi.fn());
+  const create = vi.fn(async (body: InventoryLotBody) => resultLot('resolved', body));
+  await active.verifySaved();
+  const prepared = await prepareReceiveLots(
+    original?.lines ?? [],
+    create,
+    vi.fn(),
+    async (lines) => {
+      active.stage(lines);
+      expect(await active.flush()).toBe(true);
+    },
+  );
+  expect((await readStockEventDraft(context))?.lines).toMatchObject([{ lot: { id: 'resolved' } }]);
+  await expect(stale.verifySaved()).rejects.toMatchObject({ stored: { revision: 2 } });
+  const payload = eventPayload({
+    kind: 'receive',
+    assignments: [],
+    facilityId: 'f',
+    programId: 'p',
+    lines: prepared,
+  });
+  const queued = await active.submit(payload, {
+    facility: { id: 'f', code: 'F', name: 'Facility' },
+    program: { id: 'p', code: 'P', name: 'Program' },
+  });
+  expect(queued.payload.lineItems[0]).toMatchObject({ lotId: 'resolved' });
+  expect(queued.payload.lineItems[0]).not.toHaveProperty('lot');
+  expect(queued.lines[0].lot).toMatchObject({ id: 'resolved', manufactureDate: today });
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+it('reports a manufacture date conflict for a matching code from a draft or queued receipt', () => {
+  const lot = { lotCode: 'NEW', expirationDate: null, tradeItemId: 'trade' };
+  const values = { lotCode: 'NEW', expirationDate: '', manufactureDate: today };
+  const options = { lines: [], lots: [], tradeItemId: 'trade', today };
+  const expected = expect.objectContaining({
+    path: ['manufactureDate'],
+    message: 'stock-events.lot-manufacture-conflict',
+  });
+  expect(
+    newLotSchema({ ...options, deviceLots: [lot] }).safeParse(values).error?.issues,
+  ).toContainEqual(expected);
+  expect(
+    editLotSchema({
+      ...options,
+      lot: { ...lot, lotCode: 'OTHER' },
+      lineKey: 'edited',
+      lines: [{ key: 'other', lot }],
+    }).safeParse(values).error?.issues,
+  ).toContainEqual(expected);
 });

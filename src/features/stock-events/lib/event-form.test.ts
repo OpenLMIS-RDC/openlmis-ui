@@ -572,11 +572,11 @@ describe('changeEventLot', () => {
     const next = changeEventLot(lines, 'a', { lotCode: 'NEW-9', expirationDate: '2028-01-01' });
     expect(lotsOf(next)).toEqual([lot('NEW-9', '2028-01-01'), ...lotsOf(lines).slice(1)]);
   });
-  it('applies a changed expiry alone to every new lot with the same code and old expiry', () => {
+  it('applies a changed expiry alone to matching lots of the same trade item', () => {
     const next = changeEventLot(lines, 'a', { lotCode: 'NEW-1', expirationDate: null });
     expect(lotsOf(next)).toEqual([
       lot('NEW-1', null),
-      lot('NEW-1', null, 'trade-2'),
+      lot('NEW-1', '2027-01-31', 'trade-2'),
       ...lotsOf(lines).slice(2),
     ]);
     expect(lines[0].lot).toEqual(lot('NEW-1', '2027-01-31'));

@@ -237,7 +237,7 @@ it('edits and removes added product cards below the table width threshold', asyn
   expect(within(card).getByText('Product (P)')).toBeInTheDocument();
   expect(within(card).getByText('Batch')).toBeInTheDocument();
   expect(within(card).getByText('stock-events.expiry-date')).toBeInTheDocument();
-  expect(within(card).getByText('-')).toBeInTheDocument();
+  expect(within(card).getAllByText('-')).toHaveLength(2);
   await user.type(within(card).getByRole('textbox', { name: 'stock-events.field-of' }), '-1.٢x۳');
   await user.click(screen.getByRole('button', { name: 'physical-inventory.add-items' }));
   expect(add).toHaveBeenCalledWith([

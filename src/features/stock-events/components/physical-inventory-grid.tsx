@@ -49,7 +49,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { productName } from '@/features/reference-data/lib/product-name';
 import { productLabel } from '@/features/reference-data/lib/products';
 import { ProductName } from '@/features/stock-events/components/product-name';
+import { useLotManufacturers } from '@/features/stock-events/hooks/use-lot-manufacturers';
 import type { PhysicalInventoryForm } from '@/features/stock-events/hooks/use-physical-inventory-form';
+import { lotManufacturer } from '@/features/stock-events/lib/lot-manufacturer';
 import {
   inventoryLineError,
   unaccounted,
@@ -76,6 +78,8 @@ const COLUMNS = [
   ['packSize', 'stock-events.pack-size'],
   ['lot', 'stock-events.lot-code'],
   ['expiry', 'stock-events.expiry-date'],
+  ['manufactureDate', 'lots.manufacture-date'],
+  ['manufacturer', 'stock-events.manufacturer'],
   ['stock', 'stock-events.stock-on-hand'],
   ['count', 'physical-inventory.current-stock'],
   ['vvm', 'stock-events.vvm-status'],
@@ -86,6 +90,8 @@ const COLUMNS = [
 const CARD_COLUMNS = new Set([
   'packSize',
   'expiry',
+  'manufactureDate',
+  'manufacturer',
   'stock',
   'count',
   'vvm',
@@ -105,6 +111,8 @@ export const INVENTORY_COLUMN_MIN_WIDTHS = {
   packSize: { rem: 4.75, width: 'w-19', content: 'min-w-16' },
   lot: { rem: 7.25, width: 'w-29', content: 'min-w-26' },
   expiry: { rem: 7.25, width: 'w-29', content: 'min-w-26' },
+  manufactureDate: { rem: 8.25, width: 'w-33', content: 'min-w-30' },
+  manufacturer: { rem: 8.25, width: 'w-33', content: 'min-w-30' },
   stock: { rem: 7.25, width: 'w-29', content: 'min-w-26' },
   count: { rem: 7.25, width: 'w-29', content: 'min-w-26' },
   vvm: { rem: 6.75, width: 'w-27', content: 'min-w-24' },
@@ -182,6 +190,7 @@ type InventoryGridEditor = {
   unchecked: ReadonlySet<string>;
   onCounted: (key: string) => void;
   pending: boolean;
+  manufacturers?: ReadonlyMap<string, string>;
   onReasons: (line: InventoryLine) => void;
   onEditLot: (line: InventoryLine) => void;
   onRemove: (line: InventoryLine) => void;
@@ -202,7 +211,7 @@ export function PhysicalInventoryGrid({
   visibility,
   showVvm,
   showActions,
-  editor,
+  editor: controls,
   footer,
   cards = false,
   listRef,
@@ -212,6 +221,10 @@ export function PhysicalInventoryGrid({
     () => visibleColumns(visibility, showVvm, showActions),
     [visibility, showVvm, showActions],
   );
+  const manufacturers = useLotManufacturers(
+    bands.flatMap(({ groups }) => groups.flatMap(({ lines }) => lines)),
+  );
+  const editor = useMemo(() => ({ ...controls, manufacturers }), [controls, manufacturers]);
   if (cards)
     return (
       <CardList listRef={listRef} footer={footer}>
@@ -591,6 +604,16 @@ function InventoryCell({
       return summary ? null : (
         <bdi>
           {valueOrEmpty(inventoryExpiry(line) ? formats.date(inventoryExpiry(line) ?? '') : null)}
+        </bdi>
+      );
+    case 'manufactureDate': {
+      const date = line.lot?.manufactureDate ?? line.newLot?.manufactureDate;
+      return summary ? null : <bdi>{valueOrEmpty(date ? formats.date(date) : null)}</bdi>;
+    }
+    case 'manufacturer':
+      return summary ? null : (
+        <bdi className="wrap-anywhere whitespace-normal">
+          {editor.manufacturers && lotManufacturer(editor.manufacturers, line)}
         </bdi>
       );
     case 'stock':

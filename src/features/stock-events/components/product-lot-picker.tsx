@@ -527,7 +527,6 @@ function ApprovedProductLotPicker({
       ? receiveLotOptions(product, lots, stock, canManageLots)
       : [];
   const selectedLot = lotOptions.length === 1 ? lotOptions[0].value : lotValue;
-  const hasLotChoice = lotOptions.length > 1;
   const noLots = !!product && !loading && !lotsFailed && !stockFailed && lotOptions.length === 0;
   const reserve = reservesNewLots(kind, canManageLots);
   const pickedLot = lotOptions.find((item) => item.value === selectedLot);
@@ -757,11 +756,15 @@ function ApprovedProductLotPicker({
           <LotPicker
             items={lotItems}
             value={showLotValue}
-            disabled={disabled || (!hasLotChoice && !(cards && addingNewLot))}
+            disabled={disabled || !lotOptions.length}
             onValueChange={pickLot}
             id={`${id}-lot`}
             required={!noLots || undefined}
-            placeholder={t(lotPlaceholder(!!product, !noLots))}
+            placeholder={t(
+              cards && addingNewLot
+                ? 'stock-events.add-new-lot'
+                : lotPlaceholder(!!product, !noLots),
+            )}
           />
         </Field>
       </div>
@@ -999,6 +1002,7 @@ export function ProductLotPickerSkeleton({
       </div>
       {reserve && (
         <>
+          <div aria-hidden="true" className={NEW_LOT_SPACE} />
           <div aria-hidden="true" className={NEW_LOT_SPACE} />
           <div aria-hidden="true" className={NEW_LOT_SPACE} />
         </>

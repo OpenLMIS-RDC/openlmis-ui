@@ -154,6 +154,7 @@ vi.mock('@/features/reference-data/api/api', () => ({
   storedTimeZone: () => undefined,
   fetchReasons: vi.fn(),
   fetchTradeItemByGtin: vi.fn(async () => ({ id: 'trade' })),
+  fetchTradeItemsByIds: vi.fn(async () => []),
   fetchValidReasons: vi.fn(),
   fetchValidAssignments: vi.fn(),
   fetchApprovedProducts: vi.fn(),
@@ -488,13 +489,24 @@ describe('EventEditor', () => {
   it.each(['en', 'fr'] as const)(
     'refreshes cached no-lot matches for a %s keyword on language changes',
     async (language) => {
+      const context = createStockEventContext({
+        kind: 'adjustment',
+        facilityId: 'facility',
+        programId: 'program',
+      });
+      await saveStockEventDraft(context, undefined, [
+        newEventLine({ ...other, lot: null }, undefined, '2026-10-14', {
+          kind: 'adjustment',
+          productHasLots: true,
+        }),
+      ]);
       const { user } = setup(true, (client) =>
         client.setQueryData(editorStockOptions().queryKey, {
           cards: [card, { ...other, lot: null }],
           device: undefined,
         }),
       );
-      await add(user, 'No Lot Defined');
+      await screen.findByRole('textbox', { name: /^Quantity, Aspirin/ });
       await filter(user, i18n.getFixedT(language)('stock-events.no-lot-defined'));
       expect(
         screen.queryAllByRole('textbox', { name: /^(Quantity|Quantité), Aspirin/ }),
@@ -1321,7 +1333,8 @@ it.each([true, false])(
         device: undefined,
       }),
     );
-    await add(user, enabled ? 'No Lot Defined' : 'Product Has No Lots');
+    if (enabled) await add(user, 'OTHER');
+    else expect(await screen.findByText('This product has no lots defined.')).toBeVisible();
     for (const name of ['Lot Code', 'Expiry Date', 'VVM Status']) {
       expect(!!screen.queryByRole('columnheader', { name })).toBe(enabled);
     }
@@ -1451,7 +1464,7 @@ describe('Issue editor', () => {
       await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
   });
 
-  it('leaves Issue To blank, focuses its error, clears comments on change and clears an optional reason', async () => {
+  it('leaves Issue To blank, focuses the required reason and clears destination comments on change', async () => {
     const { user } = issueSetup();
     await add(user, 'OTHER');
     const destination = screen.getByRole('combobox', { name: /^Issue To, Aspirin OTHER/ });
@@ -1469,7 +1482,8 @@ describe('Issue editor', () => {
       document.getElementById('lines[0].counterparty-error')?.closest('.sr-only'),
     ).not.toBeNull();
     await user.click(screen.getByRole('button', { name: /^Close$/ }));
-    await waitFor(() => expect(destination).toHaveFocus());
+    const select = screen.getByRole('combobox', { name: /^Reason, Aspirin OTHER/ });
+    await waitFor(() => expect(select).toHaveFocus());
     expect(await screen.findByRole('tooltip')).toHaveTextContent('This field is required');
     await user.click(destination);
     await user.click(await screen.findByRole('option', { name: 'CHW' }));
@@ -1484,15 +1498,10 @@ describe('Issue editor', () => {
     expect(
       screen.getByRole('textbox', { name: /^Destination Comments, Aspirin OTHER/ }),
     ).toHaveValue('');
-    const select = screen.getByRole('combobox', { name: /^Reason, Aspirin OTHER/ });
-    expect(select).not.toHaveAttribute('aria-required', 'true');
+    expect(select).toHaveAttribute('aria-required', 'true');
     await user.click(select);
     await user.click(await screen.findByRole('option', { name: 'Transfer Out' }));
-    await user.click(select);
-    await user.click(await screen.findByRole('option', { name: 'Select An Option' }));
-    expect(
-      screen.queryByRole('textbox', { name: /^Reason Comments, Aspirin OTHER/ }),
-    ).not.toBeInTheDocument();
+    expect(select).toHaveTextContent('Transfer Out');
     expect(destination).toHaveTextContent('CHW');
   });
 
@@ -1520,6 +1529,8 @@ describe('Issue editor', () => {
   it('copies the destination comments, filters the destination name and submits its node id', async () => {
     const { user, onSubmitted } = issueSetup();
     await add(user, 'OTHER');
+    await user.click(screen.getByRole('combobox', { name: /^Reason,/ }));
+    await user.click(await screen.findByRole('option', { name: 'Transfer Out' }));
     await user.click(screen.getByRole('combobox', { name: /^Issue To, Aspirin OTHER/ }));
     await user.click(await screen.findByRole('option', { name: 'CHW' }));
     await user.type(
@@ -1807,6 +1818,7 @@ describe('Receive editor', () => {
     description: null,
     netContent: 10,
     extraData: { useVVM: 'true' },
+    identifiers: { tradeItem: 'vaccine-trade' },
   };
   const aspirin = { ...card.orderable, description: null };
   beforeEach(() => {
@@ -1822,7 +1834,18 @@ describe('Receive editor', () => {
     });
     vi.mocked(fetchFacilityOrderableFulfills).mockResolvedValue({});
     vi.mocked(fetchOrderablesByIds).mockResolvedValue([]);
-    vi.mocked(fetchLotsByTradeItems).mockResolvedValue([]);
+    vi.mocked(fetchLotsByTradeItems).mockImplementation(async (ids) =>
+      ids.includes('vaccine-trade')
+        ? [
+            {
+              id: 'vaccine-lot',
+              lotCode: 'LOT',
+              expirationDate: '2099-01-30',
+              tradeItemId: 'vaccine-trade',
+            },
+          ]
+        : [],
+    );
     vi.mocked(fetchEventStockOnHand).mockResolvedValue({});
   });
   const receiveSetup = () =>
@@ -1917,6 +1940,8 @@ describe('Receive editor', () => {
       { kind: 'receive', canManageLots: true },
     );
     await pick(user, 'Vaccine');
+    await user.click(await screen.findByRole('combobox', { name: 'Lot Code' }));
+    await user.click(await screen.findByRole('option', { name: /^LOT \/ / }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('combobox', { name: /^VVM Status, Vaccine/ })).toBeInTheDocument();
@@ -1928,11 +1953,13 @@ describe('Receive editor', () => {
     expect(screen.getByRole('columnheader', { name: 'Expiry Date' })).toBeInTheDocument();
     expect(await screen.findByRole('columnheader', { name: 'VVM Status' })).toBeInTheDocument();
     await pick(user, 'Vaccine');
+    await user.click(await screen.findByRole('combobox', { name: 'Lot Code' }));
+    await user.click(await screen.findByRole('option', { name: /^LOT \/ / }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('columnheader', { name: 'VVM Status' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /^VVM Status, Vaccine/ })).toBeInTheDocument();
-    expect(cell(1, 'Lot Code')).toHaveTextContent('Product Has No Lots');
+    expect(cell(1, 'Lot Code')).toHaveTextContent('LOT');
     expect(cell(1, 'Stock On Hand')).toHaveTextContent(/^$/);
   });
 
@@ -2071,6 +2098,10 @@ describe('Receive editor', () => {
     for (const source of screen.getAllByRole('combobox', { name: /^Received From,/ })) {
       await user.click(source);
       await user.click(await screen.findByRole('option', { name: 'Hospital' }));
+    }
+    for (const reason of screen.getAllByRole('combobox', { name: /^Reason,/ })) {
+      await user.click(reason);
+      await user.click(await screen.findByRole('option', { name: 'Transfer In' }));
     }
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
@@ -3098,7 +3129,13 @@ it('queues an offline Issue using the destination node from the downloaded bundl
           occurredDate: null,
         },
       ],
-      reasons: [],
+      reasons: [
+        {
+          id: 'transfer',
+          reason: { ...reason, name: 'Transfer Out', reasonCategory: 'TRANSFER' },
+          hidden: false,
+        },
+      ],
       tradeItems: [],
       identities: [],
       destinations: [
@@ -3115,6 +3152,7 @@ it('queues an offline Issue using the destination node from the downloaded bundl
     true,
     (client) => {
       client.removeQueries({ queryKey: editorStockOptions('issue').queryKey });
+      client.removeQueries({ queryKey: editorReasonsOptions('issue').queryKey });
       client.removeQueries({
         queryKey: validDestinationsOptions({ facilityId: 'facility', programId: 'program' })
           .queryKey,
@@ -3134,6 +3172,8 @@ it('queues an offline Issue using the destination node from the downloaded bundl
   await user.click(screen.getByRole('combobox', { name: /^Issue To,/ }));
   await user.click(await screen.findByRole('option', { name: 'Downloaded Ward' }));
   await user.type(screen.getByRole('textbox', { name: /^Quantity, Aspirin OTHER/ }), '5');
+  await user.click(screen.getByRole('combobox', { name: /^Reason,/ }));
+  await user.click(await screen.findByRole('option', { name: 'Transfer Out' }));
   await user.click(screen.getByRole('button', { name: 'Submit Offline' }));
   await user.type(await screen.findByRole('textbox', { name: 'Signature' }), 'Ada');
   await user.click(screen.getByRole('button', { name: 'Confirm' }));
