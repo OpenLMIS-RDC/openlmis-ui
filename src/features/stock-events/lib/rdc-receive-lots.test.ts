@@ -165,7 +165,31 @@ it('rejects future dates and conflicts, and updates every matching draft lot on 
   ).toEqual(['2025-09-10', '2025-09-10', today]);
 });
 
-it('reports a manufacture date conflict for a matching code from a draft or queued receipt', () => {
+it('allows different manufacture dates for queued nested lots with matching expiry', () => {
+  const lot = {
+    lotCode: 'NEW',
+    expirationDate: '2030-01-01',
+    tradeItemId: 'trade',
+    manufactureDate: today,
+  };
+  const options = { lines: [], lots: [], tradeItemId: 'trade', today, deviceLots: [lot] };
+  const schemas = [
+    newLotSchema(options),
+    editLotSchema({ ...options, lot: { ...lot, lotCode: 'OTHER' }, lineKey: 'edited' }),
+  ];
+  for (const schema of schemas) {
+    const values = { lotCode: 'new', expirationDate: lot.expirationDate, manufactureDate: '' };
+    expect(schema.safeParse(values).success).toBe(true);
+    expect(schema.safeParse({ ...values, manufactureDate: '2025-01-01' }).success).toBe(true);
+    expect(
+      schema.safeParse({ ...values, expirationDate: '2031-01-01' }).error?.issues,
+    ).toContainEqual(
+      expect.objectContaining({ path: ['lotCode'], message: 'stock-events.lot-code-queued' }),
+    );
+  }
+});
+
+it('reports a manufacture date conflict for a matching code from the current draft', () => {
   const lot = { lotCode: 'NEW', expirationDate: null, tradeItemId: 'trade' };
   const values = { lotCode: 'NEW', expirationDate: '', manufactureDate: today };
   const options = { lines: [], lots: [], tradeItemId: 'trade', today };
@@ -173,9 +197,6 @@ it('reports a manufacture date conflict for a matching code from a draft or queu
     path: ['manufactureDate'],
     message: 'stock-events.lot-manufacture-conflict',
   });
-  expect(
-    newLotSchema({ ...options, deviceLots: [lot] }).safeParse(values).error?.issues,
-  ).toContainEqual(expected);
   expect(
     editLotSchema({
       ...options,
