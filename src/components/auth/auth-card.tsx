@@ -20,26 +20,28 @@ export function AuthPage({ title, children }: { title: string; children: ReactNo
     <section className="@container relative flex min-h-svh w-full flex-col items-center justify-center bg-muted px-4 pt-16 pb-8 text-foreground dark:bg-background">
       <title>{`${title} - ${appName}`}</title>
       <div className="absolute top-4 end-4 flex items-center gap-1">
-        <LanguageSwitcher />
         <ThemeSwitcher />
       </div>
 
-      <div className="rdc-auth-branding grid w-full max-w-sm items-center gap-4 rounded-2xl p-3 shadow-sm @2xl:max-w-2xl @2xl:grid-cols-2 @2xl:p-4">
-        <div className="flex min-w-0 flex-col items-center gap-2 px-2 py-1 @2xl:gap-3 @2xl:py-4">
-          <img
-            alt=""
-            className="size-12 object-contain @2xl:size-24"
-            height={400}
-            src={`${import.meta.env.BASE_URL}rdc/logo-map.png`}
-            width={400}
-          />
-          <div className="flex max-w-full flex-col items-center gap-1 rounded-lg bg-rdc-paper px-2 pb-2 @2xl:gap-3 @2xl:bg-transparent @2xl:p-0">
+      <div className="flex w-full max-w-sm flex-col items-center gap-4 @2xl:max-w-3xl @2xl:gap-6">
+        <p className="text-balance text-center font-bold text-lg leading-snug tracking-tight @2xl:text-2xl">
+          {name ?? t('rdc.brand-caption')}
+        </p>
+        <div className="grid w-full overflow-hidden rounded-2xl bg-card shadow-lg ring-1 ring-foreground/10 @2xl:grid-cols-2">
+          <div className="rdc-auth-branding flex min-w-0 flex-col items-center justify-center gap-3 px-4 py-5 @2xl:gap-5 @2xl:px-8 @2xl:py-10">
+            <img
+              alt=""
+              className="size-14 object-contain drop-shadow-sm @2xl:size-28"
+              height={400}
+              src={`${import.meta.env.BASE_URL}rdc/logo-map.png`}
+              width={400}
+            />
             {hasCustomLogo ? (
               <Logo className="h-16 max-w-full object-contain" />
             ) : (
               <img
                 alt=""
-                className="h-auto w-64 max-w-full rounded-lg bg-rdc-paper object-contain"
+                className="h-auto w-56 max-w-full object-contain @2xl:w-72"
                 height={214}
                 src={`${import.meta.env.BASE_URL}rdc/logo-header-1.png`}
                 width={640}
@@ -56,25 +58,30 @@ export function AuthPage({ title, children }: { title: string; children: ReactNo
               </bdi>
             )}
           </div>
-        </div>
-        <div className="rdc-auth-form min-w-0">
-          <Card>
-            {children}
-            <CardFooter align="center">
-              <p className="text-muted-foreground text-sm">
-                {t('login.powered-by')}{' '}
-                <a
-                  className="text-card-foreground underline underline-offset-4"
-                  href="https://openlmis.org/"
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  OpenLMIS
-                </a>
-                .
-              </p>
-            </CardFooter>
-          </Card>
+          <div className="rdc-auth-form flex min-w-0 flex-col">
+            <div className="flex justify-end px-4 pt-4">
+              <LanguageSwitcher labelled />
+            </div>
+            <div className="flex-1">
+              <Card frame="none">
+                {children}
+                <CardFooter align="center">
+                  <p className="text-muted-foreground text-sm">
+                    {t('login.powered-by')}{' '}
+                    <a
+                      className="text-card-foreground underline underline-offset-4"
+                      href="https://openlmis.org/"
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      OpenLMIS
+                    </a>
+                    .
+                  </p>
+                </CardFooter>
+              </Card>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -82,7 +89,7 @@ export function AuthPage({ title, children }: { title: string; children: ReactNo
 }
 
 export function AuthHeader({ children }: { children: ReactNode }) {
-  return <CardHeader align="center">{children}</CardHeader>;
+  return <CardHeader>{children}</CardHeader>;
 }
 
 const focusOnMount = (element: HTMLElement | null) => element?.focus();

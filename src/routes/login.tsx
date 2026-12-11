@@ -2,20 +2,12 @@ import { revalidateLogic } from '@tanstack/react-form';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import * as z from 'zod';
-import {
-  AuthForm,
-  AuthHeader,
-  AuthLink,
-  AuthPage,
-  AuthSubmit,
-  AuthTitle,
-} from '@/components/auth/auth-card';
+import { AuthForm, AuthLink, AuthPage, AuthSubmit } from '@/components/auth/auth-card';
 import { useAppForm } from '@/components/form/form';
 import { CardContent } from '@/components/ui/card';
 import { useAuthActions } from '@/features/auth/hooks/use-auth-actions';
 import { loginSchema } from '@/features/auth/lib/types';
 import { useLoginData } from '@/features/auth/store/login-data';
-import { useAppConfigurationStore } from '@/lib/app-configuration';
 import { safeRedirect } from '@/lib/redirect';
 
 // The page a signed-out user asked for, opened once they sign in.
@@ -33,7 +25,6 @@ export const Route = createFileRoute('/login')({
 
 function LoginPage() {
   const { t } = useTranslation();
-  const name = useAppConfigurationStore((state) => state.configuration.appName);
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { login } = useAuthActions();
@@ -54,11 +45,8 @@ function LoginPage() {
 
   return (
     <AuthPage title={t('login.title')}>
-      <AuthHeader>
-        <AuthTitle>{name ?? t('rdc.brand-caption')}</AuthTitle>
-      </AuthHeader>
-
       <CardContent>
+        <h1 className="sr-only">{t('login.heading')}</h1>
         <AuthForm onSubmit={form.handleSubmit}>
           <form.AppField name="username">
             {(field) => (

@@ -1,4 +1,4 @@
-import { GlobeIcon } from 'lucide-react';
+import { ChevronDownIcon, GlobeIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,11 +14,45 @@ import { SUPPORTED_LANGUAGES } from '@/lib/config';
 type LanguageSwitcherProps = {
   tone?: 'default' | 'sidebar';
   tooltipSide?: 'top' | 'inline-end';
+  labelled?: boolean;
 };
 
-export function LanguageSwitcher({ tone = 'default', tooltipSide = 'top' }: LanguageSwitcherProps) {
+export function LanguageSwitcher({
+  tone = 'default',
+  tooltipSide = 'top',
+  labelled = false,
+}: LanguageSwitcherProps) {
   const { t, i18n } = useTranslation();
   const label = t('sidebar.change-language');
+  const current = SUPPORTED_LANGUAGES.find((lang) => lang.code === i18n.resolvedLanguage);
+
+  const menu = (
+    <DropdownMenuContent align="end">
+      <DropdownMenuRadioGroup
+        value={i18n.resolvedLanguage}
+        onValueChange={(value) => i18n.changeLanguage(value)}
+      >
+        {SUPPORTED_LANGUAGES.map((lang) => (
+          <DropdownMenuRadioItem key={lang.code} value={lang.code}>
+            {lang.name}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuContent>
+  );
+
+  if (labelled) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button aria-label={label} size="lg" variant="outline" />}>
+          <GlobeIcon data-icon="inline-start" />
+          {current?.name}
+          <ChevronDownIcon data-icon="inline-end" />
+        </DropdownMenuTrigger>
+        {menu}
+      </DropdownMenu>
+    );
+  }
 
   return (
     <DropdownMenu>
@@ -34,18 +68,7 @@ export function LanguageSwitcher({ tone = 'default', tooltipSide = 'top' }: Lang
         </TooltipTrigger>
         <TooltipContent side={tooltipSide}>{label}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={i18n.resolvedLanguage}
-          onValueChange={(value) => i18n.changeLanguage(value)}
-        >
-          {SUPPORTED_LANGUAGES.map((lang) => (
-            <DropdownMenuRadioItem key={lang.code} value={lang.code}>
-              {lang.name}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
+      {menu}
     </DropdownMenu>
   );
 }
