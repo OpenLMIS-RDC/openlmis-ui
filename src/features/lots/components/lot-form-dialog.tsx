@@ -162,7 +162,7 @@ function LotForm({ lot, products, onDone }: LotFormProps) {
       if (lot) return updateLot(toLotBody(values, lot));
       const tradeItemId = products.find((product) => product.id === values.product)?.identifiers
         ?.tradeItem;
-      if (!tradeItemId) throw new Error('The selected product has no trade item.');
+      if (!tradeItemId) throw new Error(t('adminLotAdd.product-required'));
       return createLot(toLotBody(values, { tradeItemId, active: true }));
     },
     onSuccess: (saved) => {
@@ -176,10 +176,9 @@ function LotForm({ lot, products, onDone }: LotFormProps) {
     },
     onError: (error, values) => {
       reportApiError(error);
-      if (lot) {
-        if (fieldErrorFor(error, LOT_FIELD_ERRORS))
-          setRefused((taken) => [...taken, values.lotCode]);
-      } else {
+      if (fieldErrorFor(error, LOT_FIELD_ERRORS)) {
+        setRefused((taken) => [...taken, values.lotCode]);
+      } else if (!lot) {
         const description = apiErrorText(error, 'error.description', t, { write: true });
         if (description) toast.error(t('adminLotAdd.save.failure'), { description });
       }

@@ -12,6 +12,7 @@ export function loadGoogleAnalytics(tag: string | undefined) {
   analytics.dataLayer ??= [];
   const { dataLayer } = analytics;
   const gtag: NonNullable<AnalyticsWindow['gtag']> = function () {
+    // biome-ignore lint/complexity/noArguments: gtag.js reads only Arguments objects
     dataLayer.push(arguments);
   };
   analytics.gtag = gtag;
