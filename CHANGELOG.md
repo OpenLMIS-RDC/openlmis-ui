@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - FM-221: RDC header and sign-in branding (DRC map, ministry lockup, LOGIMEV wordmark, flag colours) with the long system caption.
 - FM-221: RDC French requisition column labels and definitions, and French report parameter labels.
 - FM-221: Requisition header shows Geographic Level, Geographic Zone, Created At and Latest Status Change (ODRC-91, ODRC-106).
-- FM-221: Shipment shows ordered packs and doses side by side in packs only; Proof of Delivery shows the shipped date, shipped doses, Gap and Gap Reason and bounds the received date (ODRC-87, ODRC-90, ODRC-155, ODRC-158).
+- FM-221: Shipment shows the ordered quantity in packs and doses, with the other quantities in packs only; Proof of Delivery shows the shipped date, shipped doses, Gap and Gap Reason and bounds the received date (ODRC-87, ODRC-90, ODRC-155, ODRC-158).
 - FM-221: VVM stages 3 and 4 (ODRC-66).
 - FM-221: Manufacture date on new lots, and Manufacture Date and Manufacturer columns on stock screens and Physical Inventory (ODRC-64, ODRC-116).
 - FM-221: Add Lot on the Lots page (ODRC-124).
