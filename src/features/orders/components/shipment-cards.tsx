@@ -85,7 +85,14 @@ function ShipmentCardRow(
               <ShipmentFill {...props} line={props.row.line} />
             </CardControlRow>
           ) : (
-            <SettingsItem key={column} label={t(`orders.shipment.${column}`)}>
+            <SettingsItem
+              key={column}
+              label={t(
+                column === 'ordered' && props.unit === 'DOSES'
+                  ? 'orders.shipment.ordered-doses'
+                  : `orders.shipment.${column}`,
+              )}
+            >
               {orEmpty(display[column])}
             </SettingsItem>
           ),

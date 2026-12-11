@@ -65,7 +65,11 @@ export function ShipmentGrid(props: ShipmentGridProps) {
                   <TableHead key={column}>
                     <DataTableHeaderLabel>
                       <span className="inline-flex items-center gap-1">
-                        {t(`orders.shipment.${column}`)}
+                        {t(
+                          column === 'ordered' && props.unit === 'DOSES'
+                            ? 'orders.shipment.ordered-doses'
+                            : `orders.shipment.${column}`,
+                        )}
                         {['ordered', 'available', 'remaining'].includes(column) && (
                           <Tooltip>
                             <TooltipTrigger

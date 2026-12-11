@@ -281,7 +281,7 @@ it('keeps doses when switching through packs and remainder', async () => {
   expect(remainder).toHaveValue('7');
   await user.clear(packs);
   await user.type(packs, '2');
-  await user.click(screen.getByRole('radio', { name: 'quantity-unit.doses' }));
+  await user.click(screen.getByRole('radio', { name: 'quantity-unit.toggle-doses' }));
   expect(screen.getByRole('textbox', { name: 'stock-events.field-of' })).toHaveValue('27');
 });
 it('confirms deactivation before making the request', async () => {

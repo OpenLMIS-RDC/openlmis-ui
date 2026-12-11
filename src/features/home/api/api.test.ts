@@ -29,10 +29,9 @@ describe('counts', () => {
     const [url, config] = get.mock.calls[0] ?? [];
     expect(url).toBe('/orders');
     expect(config).toMatchObject({
-      params: { page: 0, size: 1, status: expect.arrayContaining(['ORDERED', 'IN_ROUTE']) },
+      params: { page: 0, size: 1, status: ['ORDERED', 'FULFILLING', 'READY_TO_PACK', 'SHIPPED'] },
       paramsSerializer: { indexes: null },
     });
-    expect(paramsOf(get.mock.calls[0])?.status).not.toContain('RECEIVED');
   });
 
   it('counts each equipment status and keys the totals by status', async () => {

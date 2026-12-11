@@ -16,6 +16,7 @@ import {
 import { FieldGroup } from '@/components/ui/field';
 import type { DraftFieldConflict } from '@/features/requisitions/lib/draft-merge';
 import { patientRowLabel } from '@/features/requisitions/lib/patients';
+import { requisitionColumnText } from '@/features/requisitions/lib/template';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { apiErrorText } from '@/lib/api-error';
 import { DraftConflictError } from '@/lib/draft-store';
@@ -71,14 +72,16 @@ export function RequisitionMergeDialog({
             ? t('requisitions.patients.month', { month: numbers.format(Number(month) + 1) })
             : t('requisitions.patients.skip'),
       });
-    const column =
+    const columnName = key === 'stockAdjustments' ? 'totalLossesAndAdjustments' : key;
+    const fallback =
       key === 'stockAdjustments'
-        ? (record.template.columnsMap.totalLossesAndAdjustments?.label ??
-          t('requisitions.adjustments.title'))
+        ? t('requisitions.adjustments.title')
         : key === 'skipped'
           ? t('requisitions.edit.skip')
-          : (record.template.columnsMap[key]?.label ?? t('requisitions.edit.products.product'));
-    return t('requisitions.merge.field-label', { row: lineLabels[id] ?? id, field: column });
+          : t('requisitions.edit.products.product');
+    const templateLabel = record.template.columnsMap[columnName]?.label ?? fallback;
+    const field = requisitionColumnText(t, columnName, 'Label', templateLabel);
+    return t('requisitions.merge.field-label', { row: lineLabels[id] ?? id, field });
   };
   const display = (path: string, value: unknown): string => {
     if (path.startsWith('removedLineIds/') || path.startsWith('addedLines/'))

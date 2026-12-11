@@ -12,7 +12,7 @@ const UNITS = ['PACKS', 'DOSES'] as const;
 
 export function QuantityUnitToggle({ unit, onUnitChange, disabled }: QuantityUnitToggleProps) {
   const { t } = useTranslation();
-  const labels = { PACKS: t('quantity-unit.packs'), DOSES: t('quantity-unit.doses') };
+  const labels = { PACKS: t('quantity-unit.packs'), DOSES: t('quantity-unit.toggle-doses') };
 
   return (
     <div>
