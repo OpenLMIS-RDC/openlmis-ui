@@ -127,7 +127,7 @@ function TableHead({
   stickyOffset = 0,
   style,
   ...props
-}: React.ComponentProps<"th"> & { width?: "default" | "icon" | "fit" | "patient"; sticky?: boolean | "end"; stickyOffset?: number | string }) {
+}: React.ComponentProps<"th"> & { width?: "default" | "icon" | "fit" | "patient" | "wide"; sticky?: boolean | "end"; stickyOffset?: number | string }) {
   return (
     <th
       data-slot="table-head"
@@ -138,6 +138,7 @@ function TableHead({
         width === "patient" && "w-52 max-w-52 whitespace-normal",
         width === "icon" && "w-16",
         width === "fit" && "w-px",
+        width === "wide" && "min-w-64",
         stickyClasses(sticky),
         sticky && "z-2",
         className

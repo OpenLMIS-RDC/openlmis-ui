@@ -1,5 +1,4 @@
 import { useStore } from '@tanstack/react-form';
-import { InfoIcon } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableCard, DataTableHeaderLabel } from '@/components/data-table/data-table';
@@ -11,7 +10,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ShipmentCards } from '@/features/orders/components/shipment-cards';
 import {
   SHIPMENT_COLUMNS,
@@ -63,40 +61,7 @@ export function ShipmentGrid(props: ShipmentGridProps) {
               <TableRow>
                 {SHIPMENT_COLUMNS.map((column) => (
                   <TableHead key={column}>
-                    <DataTableHeaderLabel>
-                      <span className="inline-flex items-center gap-1">
-                        {t(
-                          column === 'ordered' && props.unit === 'DOSES'
-                            ? 'orders.shipment.ordered-doses'
-                            : `orders.shipment.${column}`,
-                        )}
-                        {['ordered', 'available', 'remaining'].includes(column) && (
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={<button type="button" className="text-muted-foreground" />}
-                              aria-label={t('orders.shipment.unit-info', {
-                                unit: t(
-                                  props.unit === 'PACKS'
-                                    ? 'quantity-unit.packs'
-                                    : 'quantity-unit.doses',
-                                ),
-                              })}
-                            >
-                              <InfoIcon className="size-3.5" />
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {t('orders.shipment.unit-info', {
-                                unit: t(
-                                  props.unit === 'PACKS'
-                                    ? 'quantity-unit.packs'
-                                    : 'quantity-unit.doses',
-                                ),
-                              })}
-                            </TooltipContent>
-                          </Tooltip>
-                        )}
-                      </span>
-                    </DataTableHeaderLabel>
+                    <DataTableHeaderLabel>{t(`orders.shipment.${column}`)}</DataTableHeaderLabel>
                   </TableHead>
                 ))}
               </TableRow>

@@ -6,10 +6,12 @@ import {
   RecordSummaryFields,
   RecordSummaryHeading,
 } from '@/components/display/record-summary';
-import { formatDateValue } from '@/components/form/date-value';
+import { formatDateValue, formatTimestamp } from '@/components/form/date-value';
 import { Badge } from '@/components/ui/badge';
 import { facilityOptions, processingPeriodOptions } from '@/features/reference-data/api/queries';
+import { latestStatusChange } from '@/features/requisitions/lib/status-change';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
+import { useDeploymentTimeZone } from '@/hooks/use-deployment-time-zone';
 import { orEmpty } from '@/lib/empty-value';
 import { REQUISITION_STATUS } from '@/lib/requisition-status';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
@@ -22,7 +24,11 @@ export function RequisitionHeader({ record }: { record: RequisitionRecord }) {
       processingPeriodOptions(record.processingPeriod.id),
     ],
   });
+  const timeZone = useDeploymentTimeZone();
+  const timestamp = (value?: string | null) =>
+    formatTimestamp(value, i18n.language, { time: true, timeZone });
   const zone = facility.geographicZone;
+  const latest = latestStatusChange(record.statusChanges);
   const status = REQUISITION_STATUS[record.status];
   const StatusIcon = status.icon;
   return (
@@ -44,12 +50,16 @@ export function RequisitionHeader({ record }: { record: RequisitionRecord }) {
           <RecordSummaryField label={t('requisitions.requisition.operated-by')}>
             {orEmpty(facility.operator?.name)}
           </RecordSummaryField>
-          <RecordSummaryField label={t('requisitions.requisition.district')}>
-            {orEmpty(zone?.name)}
-          </RecordSummaryField>
-          <RecordSummaryField label={t('requisitions.requisition.region')}>
-            {orEmpty(zone?.parent?.name)}
-          </RecordSummaryField>
+          {zone?.level?.name && (
+            <RecordSummaryField label={t('requisitions.requisition.geographic-level')}>
+              {zone.level.name}
+            </RecordSummaryField>
+          )}
+          {zone && (
+            <RecordSummaryField label={t('requisitions.requisition.geographic-zone')}>
+              {orEmpty(zone.name)}
+            </RecordSummaryField>
+          )}
           <RecordSummaryField label={t('requisitions.requisition.period')}>
             {t('requisitions.requisition.period-range', {
               start: formatDateValue(period.startDate, i18n.language),
@@ -61,6 +71,17 @@ export function RequisitionHeader({ record }: { record: RequisitionRecord }) {
               {formatDateValue(record.datePhysicalStockCountCompleted, i18n.language)}
             </RecordSummaryField>
           )}
+          <RecordSummaryField label={t('requisitions.requisition.created-at')}>
+            {orEmpty(timestamp(record.createdDate))}
+          </RecordSummaryField>
+          <RecordSummaryField label={t('requisitions.requisition.latest-status-change')}>
+            {latest
+              ? t('requisitions.requisition.status-with-date', {
+                  status: t(REQUISITION_STATUS[latest.status].labelKey),
+                  date: timestamp(latest.changeDate),
+                })
+              : orEmpty(null)}
+          </RecordSummaryField>
           <RecordSummaryField label={t('requisitions.requisition.status')}>
             <Badge variant={status.tone}>
               <StatusIcon data-icon="inline-start" />

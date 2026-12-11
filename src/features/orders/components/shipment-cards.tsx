@@ -85,14 +85,7 @@ function ShipmentCardRow(
               <ShipmentFill {...props} line={props.row.line} />
             </CardControlRow>
           ) : (
-            <SettingsItem
-              key={column}
-              label={t(
-                column === 'ordered' && props.unit === 'DOSES'
-                  ? 'orders.shipment.ordered-doses'
-                  : `orders.shipment.${column}`,
-              )}
-            >
+            <SettingsItem key={column} label={t(`orders.shipment.${column}`)}>
               {orEmpty(display[column])}
             </SettingsItem>
           ),
@@ -103,7 +96,10 @@ function ShipmentCardRow(
 }
 function cardColumns(row: ReturnType<typeof shipmentDisplayRows>[number]) {
   const shown = new Set<(typeof SHIPMENT_COLUMNS)[number]>(['fill', 'available', 'remaining']);
-  if (row.ordered != null) shown.add('ordered');
+  if (row.ordered != null) {
+    shown.add('ordered');
+    shown.add('ordered-doses');
+  }
   if (row.line) {
     shown.add('vvm');
     shown.add('expiry');

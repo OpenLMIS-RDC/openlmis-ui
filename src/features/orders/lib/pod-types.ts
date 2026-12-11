@@ -37,6 +37,11 @@ export type PodBody = {
 };
 export type PodResponse = Omit<PodBody, 'lineItems'> & { id: string; lineItems: PodLine[] };
 export type ProofOfDelivery = Omit<PodResponse, 'shipment'> & {
-  shipment: { id: string; order: PodOrder; lineItems: PodShipmentLine[] };
+  shipment: {
+    id: string;
+    order: PodOrder;
+    lineItems: PodShipmentLine[];
+    shippedDate?: string | null;
+  };
 };
 export type PodOrderLine = { id?: string; orderable: OrderProduct; orderedQuantity: number | null };

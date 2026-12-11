@@ -13,7 +13,17 @@ import {
   RecordSummaryFields,
   RecordSummaryHeading,
 } from '@/components/display/record-summary';
-import { formatDateValue, formatTimestamp, toDateValue } from '@/components/form/date-value';
+import {
+  formatDateText,
+  formatDateValue,
+  formatTimestamp,
+  toDateValue,
+} from '@/components/form/date-value';
+import {
+  FormErrorMessagesProvider,
+  useDateFormat,
+  useFormatError,
+} from '@/components/form/form-messages';
 import { SettingsItem, SettingsList } from '@/components/form/settings-list';
 import { FlagBadge } from '@/components/shared/flag-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -47,7 +57,12 @@ import { usePodForm } from '@/features/orders/lib/pod-form';
 import { groupPodLines, shippedQuantity } from '@/features/orders/lib/pod-lines';
 import { buildPodBody, mergeSavedPod } from '@/features/orders/lib/pod-save';
 import type { PodDraft, ProofOfDelivery } from '@/features/orders/lib/pod-types';
-import { validatePodFooter, validatePodLine } from '@/features/orders/lib/pod-validation';
+import {
+  POD_ERRORS,
+  podShippedDay,
+  validatePodFooter,
+  validatePodLine,
+} from '@/features/orders/lib/pod-validation';
 import type { OrderProduct } from '@/features/orders/lib/types';
 import type { OrderableFulfills } from '@/features/reference-data/lib/types';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
@@ -94,6 +109,11 @@ export function PodEditor({
   );
   const editable = canEdit && pod.status === 'INITIATED';
   const order = pod.shipment.order;
+  const shippedDay = podShippedDay(pod.shipment.shippedDate, timeZone);
+  const shippedDate = formatDateText(shippedDay ?? '', useDateFormat(), 'civil');
+  const formatError = useFormatError();
+  const formatDateError = (key: string) =>
+    key === POD_ERRORS.beforeShipment ? t(key, { date: shippedDate }) : formatError(key);
   const groups = useMemo(
     () =>
       groupPodLines(
@@ -177,7 +197,9 @@ export function PodEditor({
       for (const [key, value] of Object.entries(found))
         errors.push([`lines.${line.id}.${key}`, value]);
     }
-    for (const [key, value] of Object.entries(validatePodFooter(snapshot, mode, timeZone)))
+    for (const [key, value] of Object.entries(
+      validatePodFooter(snapshot, mode, timeZone, { earliest: shippedDay }),
+    ))
       errors.push([key, value]);
     for (const [path, error] of errors)
       form.setFieldMeta(path as 'receivedBy', (meta) => ({
@@ -268,6 +290,11 @@ export function PodEditor({
                       formatTimestamp(order.createdDate, i18n.language, { time: true, timeZone }),
                     )}
                   </RecordSummaryField>
+                  {shippedDay && (
+                    <RecordSummaryField label={t('orders.pod.shipped-date')}>
+                      {shippedDate}
+                    </RecordSummaryField>
+                  )}
                   <RecordSummaryField label={t('orders.pod.reporting-period')}>
                     {order.processingPeriod
                       ? [order.processingPeriod.startDate, order.processingPeriod.endDate]
@@ -323,21 +350,27 @@ export function PodEditor({
                         validators={{
                           onChange: ({ fieldApi }) =>
                             attempted || fieldApi.state.meta.isBlurred
-                              ? validatePodFooter(form.state.values, 'confirm', timeZone)[key]
+                              ? validatePodFooter(form.state.values, 'confirm', timeZone, {
+                                  earliest: shippedDay,
+                                })[key]
                               : undefined,
                         }}
                         listeners={{ onBlur: ({ fieldApi }) => void fieldApi.validate('change') }}
                       >
                         {(field) =>
                           key === 'receivedDate' ? (
-                            <field.DateField
-                              label={t('orders.pod.received-date')}
-                              layout="row"
-                              hideErrors
-                              required
-                              latest={toDateValue(new Date(), timeZone)}
-                              disabled={pending && mutation.variables?.confirming === true}
-                            />
+                            <FormErrorMessagesProvider formatError={formatDateError}>
+                              <field.DateField
+                                label={t('orders.pod.received-date')}
+                                layout="row"
+                                dateMode="civil"
+                                hideErrors
+                                required
+                                earliest={shippedDay}
+                                latest={toDateValue(new Date(), timeZone)}
+                                disabled={pending && mutation.variables?.confirming === true}
+                              />
+                            </FormErrorMessagesProvider>
                           ) : (
                             <field.TextField
                               label={t(

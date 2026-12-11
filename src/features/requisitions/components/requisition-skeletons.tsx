@@ -92,12 +92,14 @@ export function RequisitionHeaderSkeleton({ record }: { record?: RequisitionReco
   const fields = [
     'requisitions.requisition.facility',
     'requisitions.requisition.operated-by',
-    'requisitions.requisition.district',
-    'requisitions.requisition.region',
+    'requisitions.requisition.geographic-level',
+    'requisitions.requisition.geographic-zone',
     'requisitions.requisition.period',
     ...(record?.datePhysicalStockCountCompleted
       ? (['requisitions.requisition.physical-count-date'] as const)
       : []),
+    'requisitions.requisition.created-at',
+    'requisitions.requisition.latest-status-change',
     'requisitions.requisition.status',
   ] as const;
   return (

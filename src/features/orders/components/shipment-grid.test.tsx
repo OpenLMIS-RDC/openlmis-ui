@@ -46,7 +46,6 @@ function Harness() {
       form={form}
       order={order}
       lines={lines}
-      unit="PACKS"
       canEdit
       disabled={false}
       attempted={false}

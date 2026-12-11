@@ -37,6 +37,7 @@ const columns = [
   'product-unit',
   'quantity-ordered',
   'quantity-shipped',
+  'quantity-shipped-doses',
   'lot-code',
   'accepted',
   'vvm',
@@ -58,7 +59,7 @@ export function PodGridSkeleton() {
             <TableHeader surface="muted">
               <TableRow>
                 {visible.map((key) => (
-                  <TableHead key={key}>
+                  <TableHead key={key} width={key === 'reason' ? 'wide' : undefined}>
                     <DataTableHeaderLabel>{t(`orders.pod.${key}`)}</DataTableHeaderLabel>
                   </TableHead>
                 ))}
@@ -122,6 +123,7 @@ export function PodGrid({
           showName={!product.collapsed}
           name={product.product.fullProductName ?? product.product.id}
           unit={product.product.dispensable?.displayUnit}
+          editingDelivery={editable}
           form={form}
           cards={cards}
           useVvm={useVvm}
@@ -160,7 +162,7 @@ export function PodGrid({
             <TableHeader surface="muted">
               <TableRow>
                 {visible.map((key) => (
-                  <TableHead key={key}>
+                  <TableHead key={key} width={key === 'reason' ? 'wide' : undefined}>
                     <DataTableHeaderLabel>{t(`orders.pod.${key}`)}</DataTableHeaderLabel>
                   </TableHead>
                 ))}
@@ -202,8 +204,10 @@ function PodRow({
   useVvm,
   showName,
   unit,
+  editingDelivery,
 }: {
   unit?: string | null;
+  editingDelivery: boolean;
   showName: boolean;
   form: PodForm;
   line: PodGridLine;
@@ -308,6 +312,7 @@ function PodRow({
   };
   const details: [(typeof columns)[number], ReactNode][] = [
     ['quantity-shipped', number(line.quantityShipped)],
+    ['quantity-shipped-doses', line.quantityShippedInDoses?.toLocaleString(i18n.language)],
     ...(cards ? [] : [['lot-code' as const, lot] as [(typeof columns)[number], ReactNode]]),
     ['accepted', control('accepted')],
     ...(useVvm
@@ -318,7 +323,14 @@ function PodRow({
           ],
         ]
       : []),
-    ['returned', number(returnedQuantity(line.quantityShipped ?? 0, values.accepted))],
+    [
+      'returned',
+      number(
+        editingDelivery && line.quantityShipped !== null
+          ? returnedQuantity(line.quantityShipped, values.accepted)
+          : line.quantityRejected,
+      ),
+    ],
     ['reason', control('reason')],
     ['notes', control('notes')],
   ];

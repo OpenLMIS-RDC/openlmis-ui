@@ -1,7 +1,10 @@
 import type { PodLine, PodOrderLine, PodShipmentLine } from '@/features/orders/lib/pod-types';
 import type { OrderProduct } from '@/features/orders/lib/types';
 import type { OrderableFulfills } from '@/features/reference-data/lib/types';
-export type PodGridLine = PodLine & { quantityShipped: number | null };
+export type PodGridLine = PodLine & {
+  quantityShipped: number | null;
+  quantityShippedInDoses: number | null;
+};
 export type PodProductGroup = { product: OrderProduct; collapsed: boolean; lines: PodGridLine[] };
 export type PodLineGroup = { orderLine: PodOrderLine | null; products: PodProductGroup[] };
 export function shippedQuantity(line: PodLine, shipmentLines: readonly PodShipmentLine[]) {
@@ -12,6 +15,12 @@ export function shippedQuantity(line: PodLine, shipmentLines: readonly PodShipme
         (item.lot?.id ?? null) === (line.lot?.id ?? null),
     )?.quantityShipped ?? null
   );
+}
+export function shippedDoses(
+  { lot, quantityShipped }: Pick<PodGridLine, 'lot' | 'quantityShipped'>,
+  netContent: number | null | undefined,
+) {
+  return lot && quantityShipped != null && netContent != null ? quantityShipped * netContent : null;
 }
 export function groupPodLines(
   orderLines: readonly PodOrderLine[],
@@ -41,7 +50,24 @@ export function groupPodLines(
         };
         groups.set(id, group);
       }
-      group.lines.push({ ...line, quantityShipped: shippedQuantity(line, shipmentLines) });
+      const packProduct = products.find(
+        (product) =>
+          product.id === id && product.meta?.versionNumber === line.orderable.versionNumber,
+      );
+      const fallbackVersion = group.product.meta?.versionNumber;
+      const fallbackMatches =
+        fallbackVersion == null || fallbackVersion === line.orderable.versionNumber;
+      const netContent = packProduct
+        ? packProduct.netContent
+        : fallbackMatches
+          ? group.product.netContent
+          : undefined;
+      const quantityShipped = shippedQuantity(line, shipmentLines);
+      group.lines.push({
+        ...line,
+        quantityShipped,
+        quantityShippedInDoses: shippedDoses({ ...line, quantityShipped }, netContent),
+      });
     }
     return [...groups.values()].sort((a, b) => byName(a.product, b.product));
   };

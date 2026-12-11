@@ -48,7 +48,6 @@ const helper = createColumnHelper<DataTableFeatures, OrderSummary>();
 const VIEW_ORDER_COLUMNS = [
   ['orderCode', 'orders.view.columns.order-code'],
   ['facility', 'orders.view.columns.facility'],
-  ['district', 'orders.view.columns.district'],
   ['program', 'orders.view.columns.program'],
   ['period', 'orders.view.columns.period'],
   ['startDate', 'orders.view.columns.start-date'],
@@ -143,8 +142,6 @@ function orderListCell(
       return text(order.requestingFacility?.name);
     case 'supplyingFacility':
       return text(order.supplyingFacility?.name);
-    case 'district':
-      return text(order.facility?.geographicZone?.name);
     case 'program':
       return text(order.program?.name);
     case 'period':
