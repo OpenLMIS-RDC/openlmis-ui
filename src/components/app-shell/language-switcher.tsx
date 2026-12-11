@@ -44,8 +44,9 @@ export function LanguageSwitcher({
   if (labelled) {
     return (
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button aria-label={label} size="lg" variant="outline" />}>
+        <DropdownMenuTrigger render={<Button size="lg" variant="outline" />}>
           <GlobeIcon data-icon="inline-start" />
+          <span className="sr-only">{label}: </span>
           {current?.name}
           <ChevronDownIcon data-icon="inline-end" />
         </DropdownMenuTrigger>

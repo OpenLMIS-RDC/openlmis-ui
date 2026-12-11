@@ -448,7 +448,8 @@ App-shell pages compose `src/components/workspace/workspace.tsx`:
 Signed-out pages compose `src/components/auth/auth-card.tsx`: `AuthPage` with the page title;
 `AuthHeader` with `AuthTitle` and `CardDescription`; `CardContent` with `AuthForm`, fields,
 `AuthSubmit` and optional `AuthLink`. When a confirmation replaces a form, pass `focus` to
-`AuthTitle` for keyboard and screen-reader focus.
+`AuthTitle` for keyboard and screen-reader focus. RDC sign-in shows no visible title: its
+only heading is a screen-reader-only `h1` at the top of `CardContent`.
 
 ## List pages
 
