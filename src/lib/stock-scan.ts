@@ -41,6 +41,7 @@ export type ScanAction<Card extends ScanCard = ScanCard> =
   | { type: 'add'; card: Card };
 export type ScanResolution<Card extends ScanCard = ScanCard> =
   | { type: 'refuse'; reason: ScanRefusalReason; params: Record<string, string> }
+  | { type: 'refuse'; reason: 'noLotsDefined'; params: Record<string, never> }
   | ScanAction<Card>
   | { type: 'confirm-expiry'; recorded: string; scanned: string; next: ScanAction<Card> };
 export type PendingScanCard<Card extends ScanCard = ScanCard> = Omit<Card, 'id' | 'lot'> & {
@@ -97,7 +98,11 @@ export function resolveScan<Card extends ScanCard>({
     const saved = lines.find((line) => line.orderable.id === product.orderable.id && !line.lot);
     return saved
       ? { type: 'count', lineKey: saved.key }
-      : { type: 'refuse', reason: 'lotRequired', params: {} };
+      : {
+          type: 'refuse',
+          reason: product.cards.some(({ lot }) => !!lot) ? 'lotRequired' : 'noLotsDefined',
+          params: {},
+        };
   }
   let card: Card | PendingScanCard<Card> | undefined = product.cards.find((candidate) =>
     lotCode ? candidate.lot?.lotCode.toLowerCase() === lotCode.toLowerCase() : !candidate.lot,

@@ -30,7 +30,11 @@ const eligible = [
   },
   { orderable: product, lot: null, stockOnHand: null },
 ];
-const choose = async (user: ReturnType<typeof userEvent.setup>, name: string, option: string) => {
+const choose = async (
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+  option: string | RegExp,
+) => {
   await user.click(screen.getByRole('combobox', { name }));
   await user.click(screen.getByRole('option', { name: option }));
 };
@@ -118,6 +122,33 @@ it('adds a new lot with Enter without submitting the outer dialog', async () => 
   );
   expect(await within(screen.getByRole('table')).findByText('New Batch')).toBeInTheDocument();
   expect(add).not.toHaveBeenCalled();
+});
+
+it('keeps the selected product so the next lot can be added directly', async () => {
+  const user = userEvent.setup();
+  const first = eligible[0];
+  const second = {
+    ...first,
+    lot: { id: 'second-lot', lotCode: 'Second Batch', expirationDate: null },
+  };
+  const other = { ...first, orderable: { ...product, id: 'other', fullProductName: 'Other' } };
+  render(
+    <InventoryAddProductsDialog
+      eligible={[first, second, other]}
+      listed={[]}
+      canManageLots={false}
+      unit="DOSES"
+      onClose={vi.fn()}
+      onAdd={vi.fn()}
+    />,
+  );
+  await choose(user, 'stock-events.product', 'Product');
+  await choose(user, 'stock-events.lot-code', /^Batch$/);
+  await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
+  const productPicker = screen.getByRole('combobox', { name: 'stock-events.product' });
+  expect(productPicker).toHaveValue('Product');
+  await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
+  expect(within(screen.getByRole('table')).getByText('Second Batch')).toBeInTheDocument();
 });
 
 it('accepts only digits for the added product Current Stock', async () => {

@@ -18,6 +18,7 @@ import {
   PickerAddField,
   PickerAddIcon,
 } from '@/components/pickers/picker-add';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Combobox,
@@ -256,7 +257,9 @@ function StockCardLotPicker({
         status={children}
         alert={
           product && (
-            <p className="text-sm text-muted-foreground">{t('stock-events.no-lots-defined')}</p>
+            <Alert variant="destructive">
+              <AlertTitle>{t('stock-events.no-lots-defined')}</AlertTitle>
+            </Alert>
           )
         }
       >

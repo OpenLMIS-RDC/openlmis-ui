@@ -1,7 +1,8 @@
 import { AxiosError } from 'axios';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { quantityValue } from '@/components/form/quantity-value';
 import { useLoginData } from '@/features/auth/store/login-data';
+import { fetchLotsForReceiveReconciliation } from '@/features/stock-events/api/physical-inventory-api';
 import {
   changeEventLot,
   type EventLine,
@@ -10,13 +11,17 @@ import {
 } from '@/features/stock-events/lib/event-form';
 import { editLotSchema, newLotSchema } from '@/features/stock-events/lib/new-lot';
 import type { InventoryLotBody } from '@/features/stock-events/lib/physical-inventory-lots';
-import { prepareReceiveLots } from '@/features/stock-events/lib/receive-lots';
+import {
+  prepareReceiveLots,
+  ReceiveLotDraftSaveError,
+} from '@/features/stock-events/lib/receive-lots';
 import { createStockEventWriter } from '@/features/stock-events/lib/stock-event-autosave';
 import {
   createStockEventContext,
   readStockEventDraft,
   saveStockEventDraft,
 } from '@/features/stock-events/lib/stock-event-local';
+import { client } from '@/integrations/axios';
 
 const today = '2026-10-07';
 const orderable = { id: 'p', productCode: 'P', fullProductName: 'Product' };
@@ -51,6 +56,7 @@ it('persists each resolved id before the next creation and retries only unresolv
   await expect(prepareReceiveLots(saved, create, lookup, persist)).rejects.toMatchObject({
     lotCode: 'B',
     cause: failed,
+    reason: 'connection',
   });
   const body = create.mock.calls[1][0];
   expect(body).toEqual({
@@ -95,7 +101,7 @@ it('resolves sibling lines together and does not reuse a lot with conflicting ma
   const lookup = vi.fn().mockResolvedValue([wrong]);
   const persist = vi.fn();
   await expect(prepareReceiveLots([first, sibling], create, lookup, persist)).rejects.toMatchObject(
-    { lotCode: 'A' },
+    { lotCode: 'A', reason: 'code-taken' },
   );
   expect(persist).not.toHaveBeenCalled();
   lookup.mockResolvedValue([{ ...wrong, manufactureDate: today }]);
@@ -104,6 +110,63 @@ it('resolves sibling lines together and does not reuse a lot with conflicting ma
   ).resolves.toMatchObject([{ lot: { id: 'existing' } }, { lot: { id: 'existing' } }]);
   expect(create).toHaveBeenCalledTimes(2);
   expect(persist).toHaveBeenCalledTimes(1);
+});
+
+it('reports a matching code with different expiry after an unsuccessful creation', async () => {
+  const serverError = Object.assign(new AxiosError('Server error'), { response: { status: 500 } });
+  const create = vi.fn().mockRejectedValue(serverError);
+  const lookup = vi.fn().mockResolvedValue([
+    { id: 'other', lotCode: 'A', tradeItemId: 'other', manufactureDate: today },
+    {
+      id: 'existing',
+      lotCode: 'a',
+      tradeItemId: 'trade',
+      manufactureDate: today,
+      expirationDate: '2030-01-01',
+    },
+  ]);
+  const persist = vi.fn();
+  await expect(
+    prepareReceiveLots([line('A', today)], create, lookup, persist),
+  ).rejects.toMatchObject({ lotCode: 'A', reason: 'code-taken' });
+  expect(persist).not.toHaveBeenCalled();
+});
+
+it('includes quarantined lots from every page during Receive reconciliation', async () => {
+  const hidden = { id: 'hidden', lotCode: 'A', tradeItemId: 'trade' };
+  const get = vi
+    .spyOn(client, 'get')
+    .mockResolvedValueOnce({
+      data: { content: [], totalPages: 2 },
+    })
+    .mockResolvedValueOnce({
+      data: { content: [hidden], totalPages: 2 },
+    });
+  onTestFinished(() => get.mockRestore());
+  await expect(fetchLotsForReceiveReconciliation('trade')).resolves.toEqual([hidden]);
+  for (const page of [0, 1]) {
+    expect(get).toHaveBeenNthCalledWith(page + 1, '/lots', {
+      params: { tradeItemId: 'trade', includeQuarantined: true, page, size: 100 },
+    });
+  }
+});
+
+it('stops after a draft save failure and reuses the created lot when reloading before retry', async () => {
+  const lines = [line('A', today), line('B', today)];
+  const saved = vi.fn().mockRejectedValueOnce(new Error('Draft unavailable'));
+  const create = vi.fn(async (body: InventoryLotBody) => resultLot(body.lotCode, body));
+  const lookup = vi.fn();
+  const failed = prepareReceiveLots(lines, create, lookup, saved);
+  await expect(failed).rejects.toBeInstanceOf(ReceiveLotDraftSaveError);
+  await expect(failed).rejects.toMatchObject({ lotCode: 'A' });
+  expect(create).toHaveBeenCalledTimes(1);
+
+  lookup.mockResolvedValue([resultLot('A', create.mock.calls[0][0])]);
+  create.mockRejectedValueOnce(new AxiosError('Lost response'));
+  await expect(prepareReceiveLots(lines, create, lookup, saved)).resolves.toMatchObject([
+    { lot: { id: 'A' } },
+    { lot: { id: 'B' } },
+  ]);
 });
 
 it('rejects future dates and conflicts, and updates every matching draft lot on Edit Lot', () => {

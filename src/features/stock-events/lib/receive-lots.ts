@@ -3,6 +3,7 @@ import type { LotSummary } from '@/features/reference-data/lib/types';
 import { type EventLine, isNewLot } from '@/features/stock-events/lib/event-form';
 import type { InventoryLotBody } from '@/features/stock-events/lib/physical-inventory-lots';
 import { isSilentApiError, serverMessageKey } from '@/lib/api-error';
+import { isOfflineError } from '@/lib/http';
 import { sameLotCode } from '@/lib/lot-code';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 
@@ -10,6 +11,16 @@ export class ReceiveLotCreationError extends Error {
   constructor(
     public lotCode: string,
     public cause: unknown,
+    public reason: 'connection' | 'code-taken' | 'other',
+  ) {
+    super(lotCode, { cause });
+  }
+}
+
+export class ReceiveLotDraftSaveError extends Error {
+  constructor(
+    public lotCode: string,
+    cause: unknown,
   ) {
     super(lotCode, { cause });
   }
@@ -30,12 +41,10 @@ export async function prepareReceiveLots(
     const pending = current.find((line) => line.key === key)?.lot;
     if (!isNewLot(pending) || !pending.manufactureDate) continue;
     assertSessionScope(scope);
-    const matches = (lot: LotSummary) =>
+    const matchesCode = (lot: LotSummary) =>
       !!lot.id &&
       (!lot.tradeItemId || lot.tradeItemId === pending.tradeItemId) &&
-      sameLotCode(lot.lotCode, pending.lotCode) &&
-      (lot.expirationDate ?? null) === (pending.expirationDate ?? null) &&
-      lot.manufactureDate === pending.manufactureDate;
+      sameLotCode(lot.lotCode, pending.lotCode);
     let resolved: LotSummary;
     try {
       resolved = await create({
@@ -53,16 +62,28 @@ export async function prepareReceiveLots(
       const duplicate =
         serverMessageKey(error)?.endsWith('lotCode.mustBeUnique') ||
         (isAxiosError(error) && error.response?.status === 409);
-      const unclear = isAxiosError(error) && (!error.response || error.response.status >= 500);
-      if (!duplicate && !unclear) throw new ReceiveLotCreationError(pending.lotCode, error);
+      const noResponse = isOfflineError(error) || (isAxiosError(error) && !error.response);
+      const reason = duplicate ? 'code-taken' : noResponse ? 'connection' : 'other';
+      const failure = new ReceiveLotCreationError(pending.lotCode, error, reason);
+      const serverError = isAxiosError(error) && (error.response?.status ?? 0) >= 500;
+      if (!duplicate && !noResponse && !serverError) throw failure;
       const lots = await lookup(pending.tradeItemId).catch((lookupError: unknown) => {
         assertSessionScope(scope);
         if (isSilentApiError(lookupError)) throw lookupError;
-        throw new ReceiveLotCreationError(pending.lotCode, error);
+        throw failure;
       });
       assertSessionScope(scope);
-      const match = lots.find(matches);
-      if (!match) throw new ReceiveLotCreationError(pending.lotCode, error);
+      const sameCode = lots.filter(matchesCode);
+      const match = sameCode.find(
+        (lot) =>
+          (lot.expirationDate ?? null) === (pending.expirationDate ?? null) &&
+          lot.manufactureDate === pending.manufactureDate,
+      );
+      if (!match) {
+        if (sameCode.length)
+          throw new ReceiveLotCreationError(pending.lotCode, error, 'code-taken');
+        throw failure;
+      }
       resolved = match;
     }
     const lot = {
@@ -81,7 +102,13 @@ export async function prepareReceiveLots(
         ? { ...line, lot }
         : line;
     });
-    await persist(current);
+    try {
+      await persist(current);
+    } catch (error) {
+      assertSessionScope(scope);
+      if (isSilentApiError(error)) throw error;
+      throw new ReceiveLotDraftSaveError(pending.lotCode, error);
+    }
     assertSessionScope(scope);
   }
   return current;

@@ -33,22 +33,25 @@ it('offers a sole Add New Lot option for a product without lots only when author
   ]);
 });
 
-it('refuses a scan that would add a lotless line but can increment a saved lotless line', () => {
-  const options = {
-    tradeItemId: 'trade',
-    scan: { gtin: 'barcode' },
-    products: [{ orderable, cards: [lotless] }],
-    policy: { allowsNewLot: false } as const,
-  };
-  expect(resolveScan({ ...options, lines: [] })).toMatchObject({
-    type: 'refuse',
-    reason: 'lotRequired',
-  });
-  expect(resolveScan({ ...options, lines: [{ ...lotless, key: 'saved' }] })).toEqual({
-    type: 'count',
-    lineKey: 'saved',
-  });
-});
+it.each([[[]], [[lotless]]])(
+  'reports a product without lots but can increment a saved lotless line with cards %j',
+  (cards) => {
+    const options = {
+      tradeItemId: 'trade',
+      scan: { gtin: 'barcode' },
+      products: [{ orderable, cards }],
+      policy: { allowsNewLot: false } as const,
+    };
+    expect(resolveScan({ ...options, lines: [] })).toMatchObject({
+      type: 'refuse',
+      reason: 'noLotsDefined',
+    });
+    expect(resolveScan({ ...options, lines: [{ ...lotless, key: 'saved' }] })).toEqual({
+      type: 'count',
+      lineKey: 'saved',
+    });
+  },
+);
 
 it.each([{ lots: [] }, { lots: [lot] }])(
   'uses the explicit Receive template to add an unknown scanned lot',

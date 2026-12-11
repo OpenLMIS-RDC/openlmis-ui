@@ -94,8 +94,8 @@ const CARD_READ_ONLY: readonly CellId[] = [
   'total',
 ];
 export const EVENT_HIDEABLE_COLUMNS = [
-  { id: 'manufacturer', labelKey: 'stock-events.manufacturer', hideBelow: 1250 },
-  { id: 'manufactureDate', labelKey: 'lots.manufacture-date', hideBelow: 1150 },
+  { id: 'manufacturer', labelKey: 'stock-events.manufacturer' },
+  { id: 'manufactureDate', labelKey: 'lots.manufacture-date' },
   { id: 'productCode', labelKey: 'stock-events.product-code', hideBelow: 1500 },
   { id: 'packSize', labelKey: 'stock-events.pack-size', hideBelow: 1400 },
   { id: 'expiry', labelKey: 'stock-events.expiry-date', hideBelow: 1250 },
@@ -119,7 +119,9 @@ export function eventHideableColumns(kind: ConfiguredEventKind) {
 }
 export function eventFitColumns(kind: ConfiguredEventKind) {
   const keep: EventKindConfig['measuredFitKeep'] = EVENT_KINDS[kind].measuredFitKeep;
-  return eventHideableColumns(kind).filter(({ id }) => !keep.includes(id));
+  return eventHideableColumns(kind).filter(
+    ({ id }) => id !== 'manufactureDate' && id !== 'manufacturer' && !keep.includes(id),
+  );
 }
 export function usesCompactEventColumns(kind: ConfiguredEventKind, width?: number) {
   const minimum = EVENT_KINDS[kind].twoLineSelectMinWidth;

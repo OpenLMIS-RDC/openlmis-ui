@@ -28,6 +28,7 @@ import {
   FormDialogSubmit,
   FormDialogTitle,
 } from '@/components/form-dialog/form-dialog';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import {
@@ -201,7 +202,10 @@ function AddProductsForm({
       );
       if ([...listed, ...items].some((item) => item.key === line.key)) return;
       itemsForm.setFieldValue('items', (current) => [...current, line]);
-      selection.reset();
+      selection.resetField('lotId');
+      selection.resetField('lotCode');
+      selection.resetField('expirationDate');
+      selection.resetField('manufactureDate');
     },
   });
   const picked = useStore(selection.store, (state) => state.values);
@@ -388,7 +392,9 @@ function AddProductsForm({
                 }
               </selection.AppField>
               {noLots && (
-                <p className="text-sm text-muted-foreground">{t('stock-events.no-lots-defined')}</p>
+                <Alert variant="destructive">
+                  <AlertTitle>{t('stock-events.no-lots-defined')}</AlertTitle>
+                </Alert>
               )}
               {picked.lotId === NEW && newAllowed && (
                 <InventoryLotFields form={selection} today={today} newLot />

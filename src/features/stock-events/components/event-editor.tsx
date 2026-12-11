@@ -45,7 +45,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Workspace, WorkspaceContent, WorkspaceFooter } from '@/components/workspace/workspace';
-import { fetchLotsByTradeItems } from '@/features/reference-data/api/api';
 import {
   orderablesByIdsOptions,
   reasonsOptions,
@@ -53,7 +52,10 @@ import {
 } from '@/features/reference-data/api/queries';
 import { productLabel } from '@/features/reference-data/lib/products';
 import type { TradeItem } from '@/features/reference-data/lib/types';
-import { createPhysicalInventoryLot } from '@/features/stock-events/api/physical-inventory-api';
+import {
+  createPhysicalInventoryLot,
+  fetchLotsForReceiveReconciliation,
+} from '@/features/stock-events/api/physical-inventory-api';
 import {
   deviceNewLotsOptions,
   eventStockCardsOptions,
@@ -124,6 +126,7 @@ import {
   hasDatedNewLot,
   prepareReceiveLots,
   ReceiveLotCreationError,
+  ReceiveLotDraftSaveError,
 } from '@/features/stock-events/lib/receive-lots';
 import { refusalMessage } from '@/features/stock-events/lib/refusal-message';
 import {
@@ -510,7 +513,7 @@ export function EventEditor({
   const filtered = useMemo(() => lines.filter((line) => matches.has(line.key)), [lines, matches]);
   const measured = config.columnFit === 'measured';
   const columns = useFitColumnVisibility(
-    measured ? fitColumns : hideableColumns,
+    measured && !cards ? fitColumns : hideableColumns,
     [choices, setChoices],
     region,
     cards ? undefined : width,
@@ -562,7 +565,7 @@ export function EventEditor({
   };
   const showDatedLotsConnectionError = () =>
     setFailure({
-      title: 'physical-inventory.submit-offline-title',
+      title: 'stock-receive.dated-lots-offline-title',
       description: t('stock-receive.dated-lots-connection-required'),
     });
   const submit = async () => {
@@ -658,7 +661,7 @@ export function EventEditor({
     };
     const scope = getSessionScope();
     const deviceDraft = config.drafts === 'device';
-    const submitReceive = async () => {
+    const submitDatedReceive = async () => {
       assertSessionScope(scope);
       const lines = form.state.values.lines;
       if (!hasDatedNewLot(lines)) return send(lines);
@@ -668,14 +671,14 @@ export function EventEditor({
       const prepared = await prepareReceiveLots(
         lines,
         createPhysicalInventoryLot,
-        (tradeItemId) => fetchLotsByTradeItems([tradeItemId]),
+        fetchLotsForReceiveReconciliation,
         async (resolved) => {
           assertSessionScope(scope);
           queryClient.invalidateQueries({ queryKey: queryKeys.lots.all, refetchType: 'none' });
           form.setFieldValue('lines', resolved);
           const saved = await submission.flush();
           assertSessionScope(scope);
-          if (!saved) throw new Error('The resolved lot was not saved to the draft');
+          if (!saved) throw new Error('Could not save the receipt draft');
         },
       );
       assertSessionScope(scope);
@@ -683,7 +686,7 @@ export function EventEditor({
     };
     try {
       let result: Awaited<ReturnType<typeof mutation.mutateAsync>>;
-      if (kind === 'receive') {
+      if (kind === 'receive' && hasDatedNewLot(form.state.values.lines)) {
         setRefreshing(true);
         const context = deviceDraft
           ? createStockEventContext({ kind, facilityId, programId })
@@ -692,9 +695,9 @@ export function EventEditor({
           context && navigator.locks
             ? await navigator.locks.request(
                 JSON.stringify([context.db.name, kind, facilityId, programId]),
-                submitReceive,
+                submitDatedReceive,
               )
-            : await submitReceive();
+            : await submitDatedReceive();
         if (!mutation.isCurrent()) return;
       } else {
         result = await send(form.state.values.lines);
@@ -704,12 +707,24 @@ export function EventEditor({
       delivery = result.delivery;
     } catch (error) {
       if (!mutation.isCurrent()) return;
-      if (error instanceof DatedReceiveOffline) showDatedLotsConnectionError();
-      else if (error instanceof ReceiveLotCreationError) {
-        reportApiError(error.cause);
+      if (error instanceof ReceiveLotCreationError) reportApiError(error.cause);
+      if (
+        error instanceof DatedReceiveOffline ||
+        (error instanceof ReceiveLotCreationError && error.reason === 'connection')
+      ) {
+        showDatedLotsConnectionError();
+      } else if (error instanceof ReceiveLotCreationError) {
         setFailure({
           title: config.copy.submitErrorTitle,
-          description: t('stock-receive.dated-lot-creation-failed', { lotCode: error.lotCode }),
+          description:
+            error.reason === 'code-taken'
+              ? t('lots.form.code-taken')
+              : t('stock-receive.dated-lot-creation-failed', { lotCode: error.lotCode }),
+        });
+      } else if (error instanceof ReceiveLotDraftSaveError) {
+        setFailure({
+          title: 'stock-events.draft-save-error-title',
+          description: t('stock-receive.dated-lot-draft-save-failed', { lotCode: error.lotCode }),
         });
       } else {
         const failure = submission.failure(error, hadUnknownOutcome);
@@ -826,7 +841,8 @@ export function EventEditor({
           ? { allowsNewLot: true, today }
           : { allowsNewLot: false },
     });
-    if (resolution.type === 'refuse')
+    if (resolution.type === 'refuse') {
+      if (resolution.reason === 'noLotsDefined') return { key: 'stock-events.no-lots-defined' };
       return scanMessage(
         resolution.reason,
         resolution.reason === 'lotCodeQueued'
@@ -837,6 +853,7 @@ export function EventEditor({
             }
           : resolution.params,
       );
+    }
     let action = resolution;
     if (resolution.type === 'confirm-expiry') {
       const next = resolution.next;
