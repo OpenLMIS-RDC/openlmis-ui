@@ -287,7 +287,7 @@ it.each([
   );
 });
 
-it('adds a scanned new lot or stockless Receive entry with the manual Add defaults', () => {
+it('adds a scanned new lot with the manual Receive defaults', () => {
   const stockless = { orderable: card.orderable, lot: null, stockOnHand: null };
   const policy = { allowsNewLot: true, today } as const;
   const previousLine = {
@@ -320,5 +320,5 @@ it('adds a scanned new lot or stockless Receive entry with the manual Add defaul
     lines,
     policy,
   });
-  expect(applyScanCount(lines, noLot, options)[0]).toMatchObject({ lot: null, stockOnHand: null });
+  expect(applyScanCount(lines, noLot, options)).toEqual(lines);
 });

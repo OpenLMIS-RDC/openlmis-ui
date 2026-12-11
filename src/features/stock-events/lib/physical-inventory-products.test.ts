@@ -27,19 +27,31 @@ const stock = {
   active: true,
 };
 const listed = buildInventoryLines([stock], []);
-it('offers expired lots and no lot but excludes listed lots', () => {
+it('offers expired lots but excludes listed and lotless stock', () => {
   const eligible = [stock, { ...stock, lot: null, stockCardId: null }];
-  expect(availableInventoryLots(eligible, listed, 'p')).toEqual([eligible[1]]);
-  expect(availableInventoryLots(eligible, [], 'p')).toEqual([eligible[1], eligible[0]]);
+  expect(availableInventoryLots(eligible, listed, 'p')).toEqual([]);
+  expect(availableInventoryLots(eligible, [], 'p')).toEqual([eligible[0]]);
 });
 it('requires a new code, rejects duplicates without case, and accepts today and absent expiry', () => {
   const schema = inventoryLotSchema('p', listed, '2026-10-09');
-  expect(schema.safeParse({ lotCode: '', expirationDate: '' }).success).toBe(false);
-  expect(schema.safeParse({ lotCode: 'bAtCh', expirationDate: '' }).success).toBe(false);
-  expect(schema.safeParse({ lotCode: 'New', expirationDate: '2026-10-08' }).success).toBe(false);
-  expect(schema.safeParse({ lotCode: 'New', expirationDate: 'bad' }).success).toBe(false);
-  expect(schema.safeParse({ lotCode: 'New', expirationDate: '2026-10-09' }).success).toBe(true);
-  expect(schema.safeParse({ lotCode: 'New', expirationDate: '' }).success).toBe(true);
+  expect(schema.safeParse({ manufactureDate: '', lotCode: '', expirationDate: '' }).success).toBe(
+    false,
+  );
+  expect(
+    schema.safeParse({ manufactureDate: '', lotCode: 'bAtCh', expirationDate: '' }).success,
+  ).toBe(false);
+  expect(
+    schema.safeParse({ manufactureDate: '', lotCode: 'New', expirationDate: '2026-10-08' }).success,
+  ).toBe(false);
+  expect(
+    schema.safeParse({ manufactureDate: '', lotCode: 'New', expirationDate: 'bad' }).success,
+  ).toBe(false);
+  expect(
+    schema.safeParse({ manufactureDate: '', lotCode: 'New', expirationDate: '2026-10-09' }).success,
+  ).toBe(true);
+  expect(
+    schema.safeParse({ manufactureDate: '', lotCode: 'New', expirationDate: '' }).success,
+  ).toBe(true);
 });
 it('creates distinct new-lot keys, accepts zero, and marks additions active and deletable', () => {
   const a = addedInventoryLine(stock, quantityValue('0'), {
@@ -98,13 +110,12 @@ it('offers nonhidden credit and debit reasons of every category', () => {
   ).toEqual(['credit', 'debit']);
 });
 
-it('offers No Lot Defined first and sorts dated lots while preserving undated comparisons', () => {
+it('sorts dated lots while preserving undated comparisons', () => {
   const late = { ...stock, lot: { id: 'late', lotCode: 'Late', expirationDate: '2030-01-01' } };
   const early = { ...stock, lot: { id: 'early', lotCode: 'Early', expirationDate: '2020-01-01' } };
   const undated = { ...stock, lot: { id: 'undated', lotCode: 'Undated', expirationDate: null } };
   const noLot = { ...stock, lot: null };
   expect(availableInventoryLots([late, early, undated, noLot], [], 'p')).toEqual([
-    noLot,
     early,
     late,
     undated,

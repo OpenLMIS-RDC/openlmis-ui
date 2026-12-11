@@ -33,6 +33,7 @@ export function filterEventLines(
     if (fields.some((value) => value?.toLowerCase().includes(query))) return true;
     return (
       (!!lot?.expirationDate && formatDate(lot.expirationDate).toLowerCase().includes(query)) ||
+      (!!lot?.manufactureDate && formatDate(lot.manufactureDate).toLowerCase().includes(query)) ||
       (!!line.occurredDate && formatDate(line.occurredDate).toLowerCase().includes(query))
     );
   });

@@ -67,12 +67,11 @@ container builds and serves fine but every login fails with
 
 `VITE_BASE_PATH` stays a build input, since it is compiled into asset URLs.
 
-`DEFAULT_ISSUE_REASON_ID` is a container environment variable holding the id of the reason to
-preselect on new Issue lines. If it is one of the listed issue reasons, Reason becomes required.
-If it is empty or is not one of those reasons, no reason is preselected and Reason stays optional.
+Set `GOOGLE_ANALYTICS_GA4_TAG` to your Google Analytics measurement ID to enable analytics.
 
-`DEFAULT_RECEIVE_REASON_ID` works the same way for new Receive lines and the listed receive
-reasons.
+Issue and Receive lines always require a reason in the RDC fork. Set `DEFAULT_ISSUE_REASON_ID`
+and `DEFAULT_RECEIVE_REASON_ID` to prefill the reason on new lines. Each id must match a listed
+reason for its event type to prefill the field.
 
 `KIT_UNPACK_REASON_ID` names the reason for taking kits out of stock. It must be a debit reason
 in the Aggregation category and match stockmanagement's `stockmanagement.kit.unpack.reasonId`.

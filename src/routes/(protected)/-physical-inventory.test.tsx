@@ -72,6 +72,7 @@ vi.mock('@/components/app-shell/app-shell-skeleton', () => ({
 
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
 vi.mock('@/features/reference-data/api/api', () => ({
+  fetchTradeItemsByIds: async () => [],
   storedTimeZone: vi.fn().mockReturnValue('UTC'),
   fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
   fetchFacility: vi.fn(),
@@ -835,14 +836,16 @@ it.each(['succeeds', 'times out'])(
       screen.queryByRole('option', { name: 'Newly Eligible Product' }),
     ).not.toBeInTheDocument();
     await user.click(storedProduct);
-    await user.click(within(picker).getByRole('combobox', { name: 'stock-events.lot-code' }));
+    const lotPicker = within(picker).getByRole('combobox', { name: 'stock-events.lot-code' });
+    if (outcome === 'times out') {
+      expect(lotPicker).toBeDisabled();
+      expect(lotPicker).toHaveTextContent('physical-inventory.add-new-lot');
+      return;
+    }
+    await user.click(lotPicker);
     expect(
       screen.getByRole('option', { name: 'physical-inventory.add-new-lot' }),
     ).toBeInTheDocument();
-    if (outcome === 'times out') {
-      expect(screen.queryByRole('option', { name: 'New Batch' })).not.toBeInTheDocument();
-      return;
-    }
 
     await user.click(screen.getByRole('option', { name: 'New Batch' }));
     await user.click(within(picker).getByRole('button', { name: 'stock-events.add' }));

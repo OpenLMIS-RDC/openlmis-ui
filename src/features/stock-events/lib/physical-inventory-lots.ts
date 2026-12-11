@@ -7,6 +7,7 @@ import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 export type InventoryLotBody = {
   lotCode: string;
   expirationDate: string | null;
+  manufactureDate?: string | null;
   tradeItemId: string;
   active: true;
 };
@@ -34,6 +35,7 @@ export async function createInventoryLots(
       const lot = await create({
         lotCode: pending.lotCode,
         expirationDate: pending.expirationDate,
+        ...(pending.manufactureDate && { manufactureDate: pending.manufactureDate }),
         tradeItemId: pending.tradeItemId,
         active: true,
       });

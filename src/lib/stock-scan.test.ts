@@ -66,8 +66,11 @@ describe('resolveScan', () => {
       }),
     ).toEqual({ type: 'add', card: expired });
   });
-  it('chooses the no-lot card when AI 10 is absent, or refuses a required lot', () => {
-    expect(resolve({ scan: { gtin: scan.gtin } })).toEqual({ type: 'add', card: noLot });
+  it('refuses a required lot when AI 10 is absent', () => {
+    expect(resolve({ scan: { gtin: scan.gtin } })).toMatchObject({
+      type: 'refuse',
+      reason: 'lotRequired',
+    });
     expect(
       resolve({ scan: { gtin: scan.gtin }, products: [{ orderable, cards: [card] }] }),
     ).toEqual({
@@ -217,10 +220,11 @@ describe('resolveScan', () => {
     const resolveReceive = (patch: Partial<Parameters<typeof resolveScan>[0]> = {}) =>
       resolve({ products: [stockless], policy: receive, ...patch });
 
-    it('resolves a stockless product through its lots and no-lot entry, expired lots included', () => {
+    it('resolves a stockless product through its lots, expired lots included', () => {
       expect(resolveReceive({ scan: { gtin: scan.gtin } })).toEqual({
-        type: 'add',
-        card: stockless.cards[0],
+        type: 'refuse',
+        reason: 'lotRequired',
+        params: {},
       });
       expect(
         resolveReceive({

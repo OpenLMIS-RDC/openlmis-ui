@@ -27,7 +27,7 @@ export function orderSummary(id = 'a'): OrderSummary {
     orderCode: `ORDER-${id.toUpperCase()}`,
     status: 'ORDERED',
     emergency: false,
-    facility: { id: `facility-${id}`, code: 'F', name: `Facility ${id}`, geographicZone: null },
+    facility: { id: `facility-${id}`, code: 'F', name: `Facility ${id}` },
     program: { id: 'program', name: 'Program' },
     processingPeriod: null,
     createdDate: '2026-01-01T12:00:00Z',

@@ -174,6 +174,8 @@ Reasons do.
 
 ### Internationalization (i18next)
 
+- Keep RDC's French-only `requisition.columnLabel.*`, `requisition.columnDescription.*` and `reportParameter.*` keys exclusively in `fr.json`.
+
 Catalogs are runtime-fetched static assets in `public/locales/<lang>.json` using
 `i18next-http-backend`. Deployments can correct strings without rebuilding.
 `src/index.tsx` awaits `initI18n()` before rendering, so raw keys never paint.
@@ -287,6 +289,7 @@ edits, which have no prop for TypeScript to detect:
 | `command.tsx` | Keep disabled items muted without lowering their explanation opacity |
 | `dialog.tsx`, `alert-dialog.tsx`, `sheet.tsx` | Preserve covered-parent shrink, dim and blur styles, reduced-motion support and explicit body portal containers |
 | `checkbox.tsx` | Indeterminate minus in checked colors; dim on Base UI's `data-disabled`; `surface="background"` keeps an opaque box on tinted card rows |
+| `card.tsx` | Preserve `frame="none"`: a borderless full-height card whose first child and footer take auto margins, used by the RDC sign-in panel |
 | `skeleton.tsx` | Keep `inline`, which renders a span so placeholders can sit inside text such as `WorkspaceDescription` |
 | `input-group.tsx` | Preserve `size="sm"` (28px), `size="lg"` (36px) and `InputGroupAddon width="label"` so long filter labels leave room for the date |
 | `input.tsx` | Preserve `controlSize`, `sizing` and the exported `InputSizer` width formula; `text-sm` at every width (also `textarea.tsx`), as `index.html` stops iOS focus zoom |
@@ -303,7 +306,7 @@ edits, which have no prop for TypeScript to detect:
 | `avatar.tsx` | Overlap `AvatarGroup` with logical `-ms-2`, not `-space-x-2` |
 | `sidebar.tsx` | Keep both menu button variants free of `aria-disabled:pointer-events-none` so connection-dependent entries remain clickable offline |
 | `table.tsx` | Keep TableFooter `sticky`, opaque headers and zero-spacing separate cell borders with `scroll="both"` so sticky dividers and measured end offsets stay gapless, TableCell `rowHeader`, and TableHead/TableCell `sticky="end"` with CSS-variable logical offsets and end-pin data attributes |
-| `table.tsx` | Preserve `width="columns"` with explicit colgroup minima and full container width, `TableHead width="patient"`, footer scroll padding and single-pixel sticky dividers |
+| `table.tsx` | Preserve `width="columns"` with explicit colgroup minima and full container width, `TableHead width="patient"` and `width="wide"` for PoD, footer scroll padding and single-pixel sticky dividers |
 | `table.tsx` | Preserve TableRow `drag` with transform/transition from CSS custom properties and `data-[invalid]:bg-destructive/10` for invalid draft lines |
 | `combobox.tsx` | Keep page-visibility gates and close transient overlays when the page hides. Keep `ComboboxChip` at `max-w-full min-w-0` so long tags truncate. Preserve full-width wrapping `ComboboxChips`, disabled styling and `size="lg"` (36px minimum); virtual lists accept single or multiple values and scroll keyboard highlights into view. Keep the ScrollArea `ScrollBar` in `ComboboxList`; omit scroll hints when there are no filtered options |
 | `tabs.tsx` | Keep TabsList `size="lg"` 36px triggers and the stacked `wrap="column"` list's start-aligned, full-strength labels |
@@ -445,7 +448,8 @@ App-shell pages compose `src/components/workspace/workspace.tsx`:
 Signed-out pages compose `src/components/auth/auth-card.tsx`: `AuthPage` with the page title;
 `AuthHeader` with `AuthTitle` and `CardDescription`; `CardContent` with `AuthForm`, fields,
 `AuthSubmit` and optional `AuthLink`. When a confirmation replaces a form, pass `focus` to
-`AuthTitle` for keyboard and screen-reader focus.
+`AuthTitle` for keyboard and screen-reader focus. RDC sign-in shows no visible title: its
+only heading is a screen-reader-only `h1` at the top of `CardContent`.
 
 ## List pages
 

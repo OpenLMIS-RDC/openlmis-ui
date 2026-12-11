@@ -151,10 +151,11 @@ export async function fetchReceiveCatalog(
     fulfils: Object.fromEntries(
       Object.entries(fulfils).map(([id, ids]) => [id, ids.filter((id) => products.has(id))]),
     ),
-    lots: lots.map(({ id, lotCode, expirationDate, tradeItemId }) => ({
+    lots: lots.map(({ id, lotCode, expirationDate, manufactureDate, tradeItemId }) => ({
       id,
       lotCode,
       expirationDate,
+      manufactureDate,
       tradeItemId,
     })),
     tradeItems: tradeItems.filter((item) => item.gtin).map(({ id, gtin }) => ({ id, gtin })),

@@ -47,7 +47,7 @@ it('shows pending products', () => {
   );
   expect(screen.getByText('physical-inventory.products-loading')).toBeInTheDocument();
 });
-it('excludes listed lots, respects the new-lot right, and adds zero counts', async () => {
+it('excludes listed lots and disables Add without the new-lot right', async () => {
   const user = userEvent.setup();
   const add = vi.fn();
   render(
@@ -66,13 +66,8 @@ it('excludes listed lots, respects the new-lot right, and adds zero counts', asy
   expect(
     screen.queryByRole('option', { name: 'physical-inventory.add-new-lot' }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole('option', { name: 'stock-events.no-lot-defined' }));
-  await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
-  await user.type(screen.getByRole('textbox', { name: 'stock-events.field-of' }), '0');
-  await user.click(screen.getByRole('button', { name: 'physical-inventory.add-items' }));
-  expect(add).toHaveBeenCalledWith([
-    expect.objectContaining({ quantity: expect.objectContaining({ doses: '0' }), justAdded: true }),
-  ]);
+  expect(screen.getByRole('button', { name: 'stock-events.add' })).toBeDisabled();
+  expect(add).not.toHaveBeenCalled();
 });
 it('offers new lot first and refuses a duplicate before adding', async () => {
   const user = userEvent.setup();
@@ -127,6 +122,7 @@ it('adds a new lot with Enter without submitting the outer dialog', async () => 
 
 it('accepts only digits for the added product Current Stock', async () => {
   const user = userEvent.setup();
+  const add = vi.fn();
   render(
     <InventoryAddProductsDialog
       eligible={eligible}
@@ -134,15 +130,20 @@ it('accepts only digits for the added product Current Stock', async () => {
       canManageLots={false}
       unit="DOSES"
       onClose={vi.fn()}
-      onAdd={vi.fn()}
+      onAdd={add}
     />,
   );
   await choose(user, 'stock-events.product', 'Product');
-  await choose(user, 'stock-events.lot-code', 'stock-events.no-lot-defined');
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   const input = screen.getByRole('textbox', { name: 'stock-events.field-of' });
   await user.type(input, '-1.٢x۳');
   expect(input).toHaveValue('123');
+  await user.clear(input);
+  await user.type(input, '0');
+  await user.click(screen.getByRole('button', { name: 'physical-inventory.add-items' }));
+  expect(add).toHaveBeenCalledWith([
+    expect.objectContaining({ quantity: expect.objectContaining({ doses: '0' }) }),
+  ]);
 });
 
 it('keeps available products in legacy order instead of sorting by product code', async () => {
@@ -163,26 +164,6 @@ it('keeps available products in legacy order instead of sorting by product code'
     'Product',
     'Second',
   ]);
-});
-
-it('labels a no-lot item by the available lots left in its product group', async () => {
-  const user = userEvent.setup();
-  render(
-    <InventoryAddProductsDialog
-      eligible={eligible}
-      listed={buildInventoryLines([eligible[0]], [])}
-      canManageLots={false}
-      unit="DOSES"
-      onClose={vi.fn()}
-      onAdd={vi.fn()}
-    />,
-  );
-  await choose(user, 'stock-events.product', 'Product');
-  await choose(user, 'stock-events.lot-code', 'stock-events.no-lot-defined');
-  await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
-  expect(
-    await within(screen.getByRole('table')).findByText('stock-events.product-has-no-lots'),
-  ).toBeInTheDocument();
 });
 
 it('lists products with available items before products whose lots are all listed', async () => {
@@ -207,26 +188,6 @@ it('lists products with available items before products whose lots are all liste
   ]);
 });
 
-it('keeps No Lot Defined in the items table when the available group has a lot', async () => {
-  const user = userEvent.setup();
-  render(
-    <InventoryAddProductsDialog
-      eligible={eligible}
-      listed={[]}
-      canManageLots={false}
-      unit="DOSES"
-      onClose={vi.fn()}
-      onAdd={vi.fn()}
-    />,
-  );
-  await choose(user, 'stock-events.product', 'Product');
-  await choose(user, 'stock-events.lot-code', 'stock-events.no-lot-defined');
-  await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
-  expect(
-    await within(screen.getByRole('table')).findByText('stock-events.no-lot-defined'),
-  ).toBeInTheDocument();
-});
-
 it('leaves an unnamed product blank in the picker and added-items table, as legacy', async () => {
   const user = userEvent.setup();
   render(
@@ -234,7 +195,7 @@ it('leaves an unnamed product blank in the picker and added-items table, as lega
       eligible={[
         {
           orderable: { ...product, fullProductName: '', productCode: '0517-0920' },
-          lot: null,
+          lot: eligible[0].lot,
           stockOnHand: null,
         },
       ]}
@@ -249,7 +210,6 @@ it('leaves an unnamed product blank in the picker and added-items table, as lega
   const option = screen.getByRole('option');
   expect(option).not.toHaveTextContent('0517-0920');
   await user.click(option);
-  await choose(user, 'stock-events.lot-code', 'stock-events.no-lot-defined');
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   const cells = within(screen.getByRole('table')).getAllByRole('cell');
   expect(cells[0]).toHaveTextContent('0517-0920');
@@ -272,13 +232,12 @@ it('edits and removes added product cards below the table width threshold', asyn
   );
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   await choose(user, 'stock-events.product', 'Product');
-  await choose(user, 'stock-events.lot-code', 'Batch');
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   const card = screen.getByRole('listitem');
   expect(within(card).getByText('Product (P)')).toBeInTheDocument();
   expect(within(card).getByText('Batch')).toBeInTheDocument();
   expect(within(card).getByText('stock-events.expiry-date')).toBeInTheDocument();
-  expect(within(card).getByText('-')).toBeInTheDocument();
+  expect(within(card).getAllByText('-')).toHaveLength(2);
   await user.type(within(card).getByRole('textbox', { name: 'stock-events.field-of' }), '-1.٢x۳');
   await user.click(screen.getByRole('button', { name: 'physical-inventory.add-items' }));
   expect(add).toHaveBeenCalledWith([
@@ -318,7 +277,7 @@ it.each([false, true])(
   async (canManageLots) => {
     const user = userEvent.setup();
     const other = {
-      ...eligible[1],
+      ...eligible[0],
       orderable: { ...product, id: 'other', fullProductName: 'Other Product' },
     };
     const listed = canManageLots

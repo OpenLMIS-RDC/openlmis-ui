@@ -18,7 +18,13 @@ const context = { tradeItemId: 'trade-1', lots, lines, today };
 const issues = (result: { error?: { issues: { path: PropertyKey[]; message: string }[] } }) =>
   result.error?.issues.map(({ path, message }) => [path.join('.'), message]);
 const add = (lotCode: string, expirationDate = '', patch: Partial<typeof context> = {}) =>
-  issues(newLotSchema({ ...context, ...patch }).safeParse({ lotCode, expirationDate }));
+  issues(
+    newLotSchema({ ...context, ...patch }).safeParse({
+      manufactureDate: '',
+      lotCode,
+      expirationDate,
+    }),
+  );
 
 describe('newLotSchema', () => {
   it.each([
@@ -51,6 +57,7 @@ describe('editLotSchema', () => {
   const edit = (lot: NewLot, lotCode: string, expirationDate = '') =>
     issues(
       editLotSchema({ lot, lineKey: 'x', lots, lines, today }).safeParse({
+        manufactureDate: '',
         lotCode,
         expirationDate,
       }),
@@ -86,7 +93,7 @@ it('checks new and edited lot codes against device work across letter case and t
     ['2030-01-01', 'trade-1', true],
     ['2031-01-01', 'trade-2', true],
   ] as const) {
-    const values = { lotCode: 'new-1', expirationDate };
+    const values = { manufactureDate: '', lotCode: 'new-1', expirationDate };
     expect(
       newLotSchema({ ...context, lines: [], deviceLots, tradeItemId }).safeParse(values).success,
     ).toBe(valid);
@@ -110,7 +117,7 @@ it('refuses an expiry-only edit that conflicts with a queued lot', () => {
       deviceLots: [newLot('MINE', '2030-01-01')],
       lot: newLot('MINE', '2030-01-01'),
       lineKey: 'mine',
-    }).safeParse({ lotCode: 'MINE', expirationDate: '2031-01-01' }).success,
+    }).safeParse({ manufactureDate: '', lotCode: 'MINE', expirationDate: '2031-01-01' }).success,
   ).toBe(false);
 });
 
@@ -120,14 +127,14 @@ it('asks to pick a downloaded lot before reporting a conflicting accepted device
       newLotSchema({
         ...context,
         deviceLots: [newLot('lc2017a', '2030-01-01')],
-      }).safeParse({ lotCode: 'LC2017A', expirationDate: '2031-01-01' }),
+      }).safeParse({ manufactureDate: '', lotCode: 'LC2017A', expirationDate: '2031-01-01' }),
     ),
   ).toEqual([['lotCode', 'stock-events.lot-code-exists']]);
 });
 
 it('describes queued lots without expiry in both new and edited lot errors', () => {
   const deviceLots = [newLot('QUEUED', null)];
-  const values = { lotCode: 'queued', expirationDate: '2031-01-01' };
+  const values = { manufactureDate: '', lotCode: 'queued', expirationDate: '2031-01-01' };
   const expected = [['lotCode', 'stock-events.lot-code-queued-no-expiry']];
   expect(issues(newLotSchema({ ...context, deviceLots }).safeParse(values))).toEqual(expected);
   expect(
@@ -150,7 +157,7 @@ it('asks to pick a downloaded lot before reporting a conflicting device lot on e
         deviceLots: [newLot('lc2017a', '2030-01-01')],
         lot: newLot('MINE', null),
         lineKey: 'mine',
-      }).safeParse({ lotCode: 'LC2017A', expirationDate: '2031-01-01' }),
+      }).safeParse({ manufactureDate: '', lotCode: 'LC2017A', expirationDate: '2031-01-01' }),
     ),
   ).toEqual([['lotCode', 'stock-events.lot-code-exists']]);
 });

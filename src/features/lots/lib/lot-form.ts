@@ -1,6 +1,6 @@
 import type { ParseKeys } from 'i18next';
 import { z } from 'zod';
-import type { Lot } from '@/features/lots/lib/types';
+import type { Lot, LotWrite } from '@/features/lots/lib/types';
 import { dateValue } from '@/lib/date-value';
 import { lotCodeSchema } from '@/lib/lot-code';
 
@@ -29,7 +29,10 @@ export function toLotFormValues(lot: Lot): LotFormValues {
   };
 }
 
-export function toLotBody(values: LotFormValues, saved: Lot): Lot {
+export function toLotBody<T extends Pick<LotWrite, 'active' | 'tradeItemId'>>(
+  values: LotFormValues,
+  saved: T,
+): T & LotWrite {
   return {
     ...saved,
     lotCode: values.lotCode,

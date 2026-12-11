@@ -13,6 +13,7 @@ import {
   type StockEventDisplay,
 } from '@/features/stock-events/lib/stock-event-queue';
 import type { StockEvent } from '@/features/stock-events/lib/types';
+import { assertDraftRevision } from '@/lib/draft-store';
 import { createDraftWriter, type DraftSaveState } from '@/lib/draft-writer';
 import { assertSessionScope } from '@/lib/session-scope';
 
@@ -44,6 +45,18 @@ export function createStockEventWriter(
       serial.start();
     },
     flush: serial.flush,
+    async verifySaved() {
+      if (!(await serial.flush()) || !expected) throw new Error('The draft is not saved');
+      assertSessionScope(context.sessionScope);
+      const stored = await readStockEventDraft(context);
+      assertSessionScope(context.sessionScope);
+      try {
+        assertDraftRevision(stored, expected);
+      } catch (error) {
+        serial.fail(error, true);
+        throw error;
+      }
+    },
     retry: serial.retry,
     async replace(lines: EventLine[]) {
       if (frozen || submitting) return false;

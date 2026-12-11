@@ -144,7 +144,9 @@ describe('protected session identity', () => {
   it('drops the old draft while rechecking the next user rights', async () => {
     const denial = new ForbiddenError('USERS_MANAGE');
     const onCaughtError = vi.fn();
-    const assertRouteWarning = expectRouteWarning('/(protected)/_protected/draft/draft');
+    const assertRouteWarning = expectRouteWarning('/(protected)/_protected/draft/draft', [
+      'Warning: An <Outlet /> was rendered inside a pendingComponent. <Outlet /> should only be rendered inside a route component.',
+    ]);
     await openDraft(onCaughtError);
     let release = () => {};
     loader.mockImplementationOnce(

@@ -60,7 +60,7 @@ export function fetchConvertCount(config?: AxiosRequestConfig): Promise<number> 
 }
 
 /** Orders not received yet, from the moment they are placed until they reach the facility. */
-const OPEN_ORDER_STATUSES = ['ORDERED', 'FULFILLING', 'READY_TO_PACK', 'SHIPPED', 'IN_ROUTE'];
+const OPEN_ORDER_STATUSES = ['ORDERED', 'FULFILLING', 'READY_TO_PACK', 'SHIPPED'];
 
 export function fetchOpenOrdersCount(config?: AxiosRequestConfig): Promise<number> {
   return countOf('/orders', { status: OPEN_ORDER_STATUSES }, config);

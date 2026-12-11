@@ -24,6 +24,10 @@ function readCatalog(language: string) {
   return raw;
 }
 const catalog = (language: string) => JSON.parse(readCatalog(language)) as Record<string, string>;
+const frenchOnly = (key: string) =>
+  key.startsWith('requisition.columnLabel') ||
+  key.startsWith('requisition.columnDescription') ||
+  key.startsWith('reportParameter.');
 
 function argumentsIn(
   elements: MessageFormatElement[],
@@ -60,6 +64,14 @@ function argumentsIn(
 }
 
 describe('language catalogues', () => {
+  it.each([
+    ['requisition.columnLabel', 32],
+    ['requisition.columnDescription', 32],
+    ['reportParameter.', 9],
+  ])('keeps the %s keys in the French catalogue', (prefix, count) => {
+    expect(Object.keys(catalog('fr')).filter((key) => key.startsWith(prefix))).toHaveLength(count);
+  });
+
   it.each(languages)(
     '%s has every English key once, sorted, with nonempty flat values',
     (language) => {
@@ -69,7 +81,9 @@ describe('language catalogues', () => {
       );
       const messages = catalog(language);
       expect(rawKeys).toHaveLength(new Set(rawKeys).size);
-      expect(Object.keys(messages)).toEqual(Object.keys(catalog('en')));
+      expect(Object.keys(messages).filter((key) => language !== 'fr' || !frenchOnly(key))).toEqual(
+        Object.keys(catalog('en')),
+      );
       expect(rawKeys).toEqual([...rawKeys].sort());
       for (const [key, message] of Object.entries(messages)) {
         expect(typeof message, key).toBe('string');

@@ -511,7 +511,7 @@ it.each([1000, 390])(
     expect(screen.getByRole('textbox', { name: `${label} quantity-unit.doses` })).toHaveValue('7');
     await user.click(screen.getByRole('button', { name: 'Next Page' }));
     await user.click(screen.getByRole('button', { name: 'Previous Page' }));
-    await user.click(screen.getByRole('radio', { name: 'quantity-unit.doses' }));
+    await user.click(screen.getByRole('radio', { name: 'quantity-unit.toggle-doses' }));
     expect(screen.getByRole('textbox', { name: label })).toHaveValue('27');
   },
 );

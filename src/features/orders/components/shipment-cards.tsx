@@ -96,7 +96,10 @@ function ShipmentCardRow(
 }
 function cardColumns(row: ReturnType<typeof shipmentDisplayRows>[number]) {
   const shown = new Set<(typeof SHIPMENT_COLUMNS)[number]>(['fill', 'available', 'remaining']);
-  if (row.ordered != null) shown.add('ordered');
+  if (row.ordered != null) {
+    shown.add('ordered');
+    shown.add('ordered-doses');
+  }
   if (row.line) {
     shown.add('vvm');
     shown.add('expiry');

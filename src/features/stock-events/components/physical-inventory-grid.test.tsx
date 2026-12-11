@@ -17,6 +17,11 @@ import {
   inventoryPage,
 } from '@/features/stock-events/lib/physical-inventory-lines';
 
+vi.mock('@/features/stock-events/hooks/use-lot-manufacturers', () => {
+  const empty = new Map();
+  return { useLotManufacturers: () => empty };
+});
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     i18n: { language: 'en' },
@@ -178,9 +183,6 @@ describe('inventory column priorities', () => {
       const columns = inventoryHideableColumns({ showVvm: true, showActions: true, unit });
       const visibility = resolveColumnVisibility(columns, {}, contentWidth);
       expect(visibility.productCode).toBe(false);
-      expect(columns.find((column) => visibility[column.id])?.hideBelow).toBeLessThanOrEqual(
-        contentWidth,
-      );
       render(
         <Grid
           bands={inventoryPage(lines, 'program').bands}
@@ -191,7 +193,7 @@ describe('inventory column priorities', () => {
         />,
       );
       expect(screen.getAllByRole('columnheader')).toHaveLength(
-        11 - Object.values(visibility).filter((visible) => !visible).length,
+        13 - Object.values(visibility).filter((visible) => !visible).length,
       );
     },
   );

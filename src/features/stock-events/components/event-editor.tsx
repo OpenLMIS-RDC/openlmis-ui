@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Workspace, WorkspaceContent, WorkspaceFooter } from '@/components/workspace/workspace';
+import { fetchLotsByTradeItems } from '@/features/reference-data/api/api';
 import {
   orderablesByIdsOptions,
   reasonsOptions,
@@ -52,6 +53,7 @@ import {
 } from '@/features/reference-data/api/queries';
 import { productLabel } from '@/features/reference-data/lib/products';
 import type { TradeItem } from '@/features/reference-data/lib/types';
+import { createPhysicalInventoryLot } from '@/features/stock-events/api/physical-inventory-api';
 import {
   deviceNewLotsOptions,
   eventStockCardsOptions,
@@ -73,6 +75,7 @@ import {
   EventLineTableSkeleton,
   eventFitColumns,
   eventHideableColumns,
+  eventLotDetailColumn,
 } from '@/features/stock-events/components/event-line-table';
 import {
   EventLineToolbarActions,
@@ -117,6 +120,12 @@ import {
 } from '@/features/stock-events/lib/kit-unpack';
 import { filterEventLines, pageOf } from '@/features/stock-events/lib/line-filter';
 import { eventProductOptions, productHasLots } from '@/features/stock-events/lib/products';
+import {
+  hasDatedManualLot,
+  prepareReceiveLots,
+  ReceiveLotCreationError,
+  ReceiveLotDraftSaveError,
+} from '@/features/stock-events/lib/receive-lots';
 import { refusalMessage } from '@/features/stock-events/lib/refusal-message';
 import {
   type ApprovedScanProduct,
@@ -139,12 +148,14 @@ import { useQuantityUnit } from '@/hooks/use-quantity-unit';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useStoredState } from '@/hooks/use-stored-state';
 import { apiErrorText, isApiTimeout, isSilentApiError } from '@/lib/api-error';
+import { DraftConflictError } from '@/lib/draft-store';
 import { useFlag } from '@/lib/feature-flags';
 import type { Gs1Result } from '@/lib/gs1/parse-gs1';
 import { isOfflineError, isRefused } from '@/lib/http';
 import { formatIsolatedList } from '@/lib/isolate-values';
+import { queryKeys } from '@/lib/key-factory';
 import type { DeviceSnapshot } from '@/lib/local-data';
-import { useOnline } from '@/lib/online';
+import { isOnline, useOnline } from '@/lib/online';
 import { reportApiError } from '@/lib/report-error';
 import { revealField } from '@/lib/reveal-field';
 import {
@@ -152,6 +163,7 @@ import {
   isScanExpiryAcknowledged,
 } from '@/lib/scan-expiry-acknowledgements';
 import { type ScanMessage, scanMessage } from '@/lib/scan-messages';
+import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import { resolveScan, type ScanProduct } from '@/lib/stock-scan';
 import type { SearchChange } from '@/lib/table-search';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
@@ -177,6 +189,8 @@ function sameLineLayout(previous: EventLine[], next: EventLine[]) {
     })
   );
 }
+
+class DatedReceiveOffline extends Error {}
 
 export type EventSearch = {
   page?: number | undefined;
@@ -441,7 +455,8 @@ export function EventEditor({
     () =>
       eventFitColumns(kind).filter(
         ({ id }) =>
-          (id !== 'total' || quantityUnit.unit === 'PACKS') && (id !== 'expiry' || hasLots),
+          (id !== 'total' || quantityUnit.unit === 'PACKS') &&
+          (!eventLotDetailColumn(id) || hasLots),
       ),
     [kind, quantityUnit.unit, hasLots],
   );
@@ -470,7 +485,9 @@ export function EventEditor({
     ],
   );
   const keyword = search.keyword ?? '';
-  const lineKeys = JSON.stringify(lines.map((line) => line.key));
+  const lineKeys = JSON.stringify(
+    lines.map(({ key, lot }) => [key, lot?.lotCode, lot?.expirationDate, lot?.manufactureDate]),
+  );
   const language = i18n.language;
   const [filter, setFilter] = useState({
     keyword: '',
@@ -495,7 +512,7 @@ export function EventEditor({
   const filtered = useMemo(() => lines.filter((line) => matches.has(line.key)), [lines, matches]);
   const measured = config.columnFit === 'measured';
   const columns = useFitColumnVisibility(
-    measured ? fitColumns : hideableColumns,
+    measured && !cards ? fitColumns : hideableColumns,
     [choices, setChoices],
     region,
     cards ? undefined : width,
@@ -518,6 +535,7 @@ export function EventEditor({
       ...lineOptions,
       productHasLots: hasLotsOfProduct,
     });
+    if (isNewLot(next.lot)) next.lot = { ...next.lot, manuallyEntered: true };
     lastAdded.current = next;
     form.setFieldValue('lines', (current) => [next, ...current]);
     clearFilter();
@@ -545,8 +563,21 @@ export function EventEditor({
     await form.validate('submit');
     if (mutation.isCurrent()) await form.handleSubmit();
   };
+  const showDatedLotsConnectionError = () =>
+    setFailure({
+      title: 'stock-receive.dated-lots-offline-title',
+      description: t('stock-receive.dated-lots-connection-required'),
+    });
+  const needsDatedLotCreation = () =>
+    canManageLots &&
+    config.newLots === 'manual-and-scan' &&
+    hasDatedManualLot(form.state.values.lines);
   const submit = async () => {
     if (!mutation.isCurrent()) return;
+    if (!isOnline() && needsDatedLotCreation()) {
+      showDatedLotsConnectionError();
+      return;
+    }
     const saved = await submission.flush();
     if (!mutation.isCurrent()) return;
     if (!saved) {
@@ -617,31 +648,106 @@ export function EventEditor({
     let eventId: string;
     let synced = false;
     let delivery: StockEventDelivery | undefined;
-    const payload = eventPayload({
-      kind,
-      assignments,
-      facilityId,
-      programId,
-      signature,
-      kitReasons: needsKitContents && kitReasons.ok ? kitReasons : undefined,
-      lines: form.state.values.lines,
-    });
+    const payloadFor = (lines: EventLine[]) =>
+      eventPayload({
+        kind,
+        assignments,
+        facilityId,
+        programId,
+        signature,
+        kitReasons: needsKitContents && kitReasons.ok ? kitReasons : undefined,
+        lines,
+      });
+    let payload: ReturnType<typeof eventPayload> | undefined;
+    const send = (lines: EventLine[]) => {
+      payload = payloadFor(lines);
+      return mutation.mutateAsync(payload);
+    };
+    const scope = getSessionScope();
+    const deviceDraft = config.drafts === 'device';
+    const submitDatedReceive = async () => {
+      assertSessionScope(scope);
+      const lines = form.state.values.lines;
+      if (!hasDatedManualLot(lines)) return send(lines);
+      if (!isOnline()) throw new DatedReceiveOffline();
+      if (deviceDraft) await draft.verifySaved();
+      assertSessionScope(scope);
+      const prepared = await prepareReceiveLots(
+        lines,
+        createPhysicalInventoryLot,
+        (tradeItemId) => fetchLotsByTradeItems([tradeItemId]),
+        async (resolved) => {
+          assertSessionScope(scope);
+          queryClient.invalidateQueries({ queryKey: queryKeys.lots.all, refetchType: 'none' });
+          if (deviceDraft) await draft.verifySaved();
+          assertSessionScope(scope);
+          form.setFieldValue('lines', resolved);
+          const saved = await submission.flush();
+          assertSessionScope(scope);
+          if (!saved) throw new Error('Could not save the receipt draft');
+        },
+      );
+      assertSessionScope(scope);
+      return send(prepared);
+    };
     try {
-      const result = await mutation.mutateAsync(payload);
+      let result: Awaited<ReturnType<typeof mutation.mutateAsync>>;
+      if (needsDatedLotCreation()) {
+        setRefreshing(true);
+        const context = deviceDraft
+          ? createStockEventContext({ kind, facilityId, programId })
+          : undefined;
+        result =
+          context && navigator.locks
+            ? await navigator.locks.request(
+                JSON.stringify([context.db.name, kind, facilityId, programId]),
+                submitDatedReceive,
+              )
+            : await submitDatedReceive();
+        if (!mutation.isCurrent()) return;
+      } else {
+        result = await send(form.state.values.lines);
+      }
       eventId = result.eventId;
       synced = result.synced;
       delivery = result.delivery;
     } catch (error) {
       if (!mutation.isCurrent()) return;
-      const failure = submission.failure(error, hadUnknownOutcome);
-      setFailure(failure.alert);
-      setUnknownOutcome(failure.unknown);
+      if (error instanceof ReceiveLotCreationError) reportApiError(error.cause);
+      if (
+        error instanceof DatedReceiveOffline ||
+        (error instanceof ReceiveLotCreationError && error.reason === 'connection')
+      ) {
+        showDatedLotsConnectionError();
+      } else if (error instanceof ReceiveLotCreationError) {
+        setFailure({
+          title: config.copy.submitErrorTitle,
+          description:
+            error.reason === 'code-taken'
+              ? t('lots.form.code-taken')
+              : t('stock-receive.dated-lot-creation-failed', { lotCode: error.lotCode }),
+        });
+      } else if (error instanceof ReceiveLotDraftSaveError) {
+        setFailure({
+          title: 'stock-events.draft-save-error-title',
+          description: t(
+            error.cause instanceof DraftConflictError
+              ? 'stock-receive.dated-lot-draft-conflict'
+              : 'stock-receive.dated-lot-draft-save-failed',
+            { lotCode: error.lotCode },
+          ),
+        });
+      } else {
+        const failure = submission.failure(error, hadUnknownOutcome);
+        setFailure(failure.alert);
+        setUnknownOutcome(failure.unknown);
+      }
       setConfirmationOpen(false);
       posting.current = false;
       setRefreshing(false);
       return;
     }
-    if (!mutation.isCurrent()) return;
+    if (!mutation.isCurrent() || !payload) return;
     if (delivery?.kind === 'refused') {
       setRefusal(delivery.error);
       setFailure({
@@ -746,7 +852,8 @@ export function EventEditor({
           ? { allowsNewLot: true, today }
           : { allowsNewLot: false },
     });
-    if (resolution.type === 'refuse')
+    if (resolution.type === 'refuse') {
+      if (resolution.reason === 'noLotsDefined') return { key: 'stock-events.no-lots-defined' };
       return scanMessage(
         resolution.reason,
         resolution.reason === 'lotCodeQueued'
@@ -757,6 +864,7 @@ export function EventEditor({
             }
           : resolution.params,
       );
+    }
     let action = resolution;
     if (resolution.type === 'confirm-expiry') {
       const next = resolution.next;
@@ -826,6 +934,8 @@ export function EventEditor({
     total: quantityUnit.unit === 'PACKS' && columns.visibility.total !== false,
     lotCode: hasLots && columns.visibility.lotCode !== false,
     expiry: hasLots && columns.visibility.expiry !== false,
+    manufactureDate: hasLots && columns.visibility.manufactureDate !== false,
+    manufacturer: hasLots && columns.visibility.manufacturer !== false,
     vvm: hasVVM,
   };
   const tablePending = (
@@ -988,7 +1098,7 @@ export function EventEditor({
                             (column) =>
                               (!cards || column.id !== 'productCode') &&
                               (column.id !== 'total' || quantityUnit.unit === 'PACKS') &&
-                              (column.id !== 'expiry' || hasLots),
+                              (!eventLotDetailColumn(column.id) || hasLots),
                           )
                           .map((column) => ({ id: column.id, label: t(column.labelKey) }))}
                       />

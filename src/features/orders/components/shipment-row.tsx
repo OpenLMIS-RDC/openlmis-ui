@@ -11,7 +11,6 @@ import {
 } from '@/features/orders/lib/shipment-lines';
 import { groupQuantities, lineQuantities } from '@/features/orders/lib/shipment-quantities';
 import type { Order } from '@/features/orders/lib/types';
-import type { QuantityUnit } from '@/lib/quantity';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { vvmStages } from '@/lib/vvm';
 import { toWholeNumber, wholeNumberError } from '@/lib/whole-number';
@@ -23,6 +22,7 @@ export const SHIPMENT_COLUMNS = [
   'vvm',
   'expiry',
   'ordered',
+  'ordered-doses',
   'fill',
   'available',
   'remaining',
@@ -31,7 +31,6 @@ export type ShipmentGridProps = {
   form: ShipmentForm;
   order: Order;
   lines: ShipmentLine[];
-  unit: QuantityUnit;
   canEdit: boolean;
   disabled: boolean;
   attempted: boolean;
@@ -41,16 +40,18 @@ export type ShipmentDisplayRow = {
   line?: ShipmentLine;
   group?: ShipmentGroup;
   ordered?: number | null;
+  orderedDoses?: number | null;
   hideProduct?: boolean;
   noStock?: boolean;
 };
 export function shipmentDisplayRows(groups: ShipmentGroup[]): ShipmentDisplayRow[] {
   return groups.flatMap((group) => {
-    if (group.kind === 'single')
-      return [{ key: group.product.id, line: group.lines[0], ordered: group.orderedQuantity }];
-    const rows: ShipmentDisplayRow[] = [
-      { key: group.product.id, group, ordered: group.orderedQuantity },
-    ];
+    const ordered = group.orderedQuantity;
+    const netContent = group.product.netContent;
+    const orderedDoses = ordered != null && netContent != null ? ordered * netContent : null;
+    const orderedRow = { key: group.product.id, ordered, orderedDoses };
+    if (group.kind === 'single') return [{ ...orderedRow, line: group.lines[0] }];
+    const rows: ShipmentDisplayRow[] = [{ ...orderedRow, group }];
     if (group.noStock) rows.push({ key: `${group.product.id}-empty`, noStock: true });
     for (const child of group.children) {
       if (child.kind === 'subgroup') {
@@ -98,14 +99,14 @@ export function useShipmentRow(props: ShipmentGridProps, row: ShipmentDisplayRow
           netContent: item.product.netContent,
         })),
         row.group.product.netContent,
-        props.unit,
+        'PACKS',
       )
     : lineQuantities(
         row.ordered ?? 0,
         line?.stockOnHand ?? 0,
         numericFill(fill),
         line?.product.netContent,
-        props.unit,
+        'PACKS',
       );
   const product = line?.product ?? row.group?.product;
   const display: Record<(typeof SHIPMENT_COLUMNS)[number], ReactNode> = {
@@ -117,6 +118,7 @@ export function useShipmentRow(props: ShipmentGridProps, row: ShipmentDisplayRow
       : null,
     expiry: formatDateValue(line?.lot?.expirationDate ?? '', i18n.language),
     ordered: row.ordered == null ? null : quantity.ordered,
+    'ordered-doses': row.orderedDoses,
     fill: quantity.fill,
     available: quantity.available,
     remaining: quantity.remaining,

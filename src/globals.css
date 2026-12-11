@@ -10,6 +10,11 @@
 :root,
 .light {
   --app-header-height: 3rem;
+  --rdc-blue: #007fff;
+  --rdc-yellow: #f7d618;
+  --rdc-red: #ce1021;
+  --rdc-ink: #333;
+  --rdc-paper: #fff;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -88,6 +93,12 @@
   --spacing-workspace-viewport: calc(100dvh - var(--app-header-height));
   --font-sans: "Geist Variable", "Noto Sans Arabic Variable", sans-serif;
   --font-heading: var(--font-sans);
+  --font-rdc-wordmark: "Amasis MT Pro Black", "Amasis MT Pro", serif;
+  --color-rdc-blue: var(--rdc-blue);
+  --color-rdc-yellow: var(--rdc-yellow);
+  --color-rdc-red: var(--rdc-red);
+  --color-rdc-ink: var(--rdc-ink);
+  --color-rdc-paper: var(--rdc-paper);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -143,6 +154,19 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.rdc-auth-branding {
+  background:
+    radial-gradient(at 100% 20%, var(--rdc-blue), transparent 50%),
+    radial-gradient(at 0% 100%, var(--rdc-yellow), transparent 50%),
+    radial-gradient(at 0% 20%, var(--rdc-red), transparent 50%),
+    radial-gradient(at 100% 100%, var(--rdc-blue), transparent 50%), var(--rdc-paper);
+}
+
+.rdc-auth-form {
+  --primary: var(--rdc-ink);
+  --primary-foreground: var(--rdc-paper);
 }
 
 @layer base {

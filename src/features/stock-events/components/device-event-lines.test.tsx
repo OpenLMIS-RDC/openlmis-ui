@@ -3,6 +3,11 @@ import { expect, it, vi } from 'vitest';
 import { DeviceEventLines } from '@/features/stock-events/components/device-event-lines';
 import type { DeviceEvent } from '@/features/stock-events/lib/stock-event-sync';
 
+vi.mock('@/features/stock-events/hooks/use-lot-manufacturers', () => {
+  const empty = new Map();
+  return { useLotManufacturers: () => empty };
+});
+
 vi.mock('@/hooks/use-card-view', () => ({
   useCardLayout: () => ({ measure: () => {}, cards: false }),
 }));

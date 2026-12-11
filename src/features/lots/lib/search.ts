@@ -17,7 +17,10 @@ export const lotsSearchSchema = tableSearchSchema(['lotCode'])
     product: idSchema,
     expiryFrom: dateFilterSchema,
     expiryTo: dateFilterSchema,
-    lot: idSchema,
+    lot: z
+      .union([z.literal('new'), z.guid()])
+      .optional()
+      .catch(undefined),
   });
 
 export type LotsSearch = z.infer<typeof lotsSearchSchema>;

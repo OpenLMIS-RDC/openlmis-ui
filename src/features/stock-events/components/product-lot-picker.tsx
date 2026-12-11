@@ -18,6 +18,7 @@ import {
   PickerAddField,
   PickerAddIcon,
 } from '@/components/pickers/picker-add';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Combobox,
@@ -206,7 +207,7 @@ function StockCardLotPicker({
   const lots = eventLotOptions(product?.cards ?? []);
   const lotItems = lots.map((item) => ({
     value: item.value,
-    label: 'label' in item && item.label !== undefined ? item.label : t(item.labelKey),
+    label: item.label,
   }));
   const selectedLotId = lots.length === 1 ? lots[0].value : lotId;
   if (lots.length === 1 && selectedLotId !== lotId) setLotId(selectedLotId);
@@ -252,7 +253,16 @@ function StockCardLotPicker({
   );
   if (joined) {
     return (
-      <PickerPanel status={children}>
+      <PickerPanel
+        status={children}
+        alert={
+          product && (
+            <Alert variant="destructive">
+              <AlertTitle>{t('stock-events.no-lots-defined')}</AlertTitle>
+            </Alert>
+          )
+        }
+      >
         <PickerAdd>
           {productCombobox(
             <PickerAddField ref={field}>
@@ -343,7 +353,7 @@ const reservesNewLots = (kind: ConfiguredEventKind, canManageLots: boolean) =>
   canManageLots && EVENT_KINDS[kind].newLots !== 'none';
 
 const lotPlaceholder = (picked: boolean, hasLots: boolean): ParseKeys =>
-  picked && !hasLots ? 'stock-events.product-has-no-lots' : 'stock-events.lot-code';
+  picked && !hasLots ? 'stock-events.no-lots-defined' : 'stock-events.lot-code';
 
 function PickerAddSlot({ children }: { children: ReactNode }) {
   return (
@@ -460,7 +470,7 @@ function ApprovedProductLotPicker({
   });
   const [product, setProduct] = useState<ApprovedProductOption | null>(null);
   const [lotValue, setLotValue] = useState<string | null>(null);
-  const [draft, setDraft] = useState({ lotCode: '', expirationDate: '' });
+  const [draft, setDraft] = useState({ lotCode: '', expirationDate: '', manufactureDate: '' });
   const [attempted, setAttempted] = useState(false);
   const [calendarDismissKey, dismissCalendar] = useState(0);
   const [newLotDialog, setNewLotDialog] = useState<{ check: boolean } | null>(null);
@@ -520,8 +530,7 @@ function ApprovedProductLotPicker({
       ? receiveLotOptions(product, lots, stock, canManageLots)
       : [];
   const selectedLot = lotOptions.length === 1 ? lotOptions[0].value : lotValue;
-  const hasLotChoice = lotOptions.length > 1;
-  const noLots = !!product && !loading && !lotsFailed && !stockFailed && !hasLotChoice;
+  const noLots = !!product && !loading && !lotsFailed && !stockFailed && lotOptions.length === 0;
   const reserve = reservesNewLots(kind, canManageLots);
   const pickedLot = lotOptions.find((item) => item.value === selectedLot);
   const addingNewLot = pickedLot?.value === ADD_NEW_LOT;
@@ -556,8 +565,7 @@ function ApprovedProductLotPicker({
     ? lotOptions.flatMap((item) => (item.value === ADD_NEW_LOT ? [item, typedLot] : [item]))
     : lotOptions;
   const lotItems = lotChoices.map((item) => {
-    if (!('label' in item) || item.label === undefined)
-      return { value: item.value, label: t(item.labelKey) };
+    if ('labelKey' in item) return { value: item.value, label: t(item.labelKey) };
     const expiry =
       item.value === TYPED_NEW_LOT
         ? ''
@@ -565,6 +573,7 @@ function ApprovedProductLotPicker({
     return { value: item.value, label: expiry ? `${item.label} / ${expiry}` : item.label };
   });
   const shownLot = addingNewLot && typedLot ? typedLot : pickedLot;
+  const showLotValue = cards && addingNewLot && !typedLot ? null : (shownLot?.value ?? selectedLot);
   const pickLot = (value: string | null) => {
     if (cards && value === ADD_NEW_LOT) setNewLotDialog({ check: false });
     else {
@@ -582,7 +591,7 @@ function ApprovedProductLotPicker({
     setProduct(item);
     setLotValue(null);
     setAttempted(false);
-    setDraft({ lotCode: '', expirationDate: '' });
+    setDraft({ lotCode: '', expirationDate: '', manufactureDate: '' });
   };
   const add = () => {
     if (disabled || !product || !pickedLot) return;
@@ -600,7 +609,13 @@ function ApprovedProductLotPicker({
       }
       dismissCalendar((key) => key + 1);
       const invalid = result?.error?.issues[0]?.path[0];
-      document.getElementById(`${id}-${invalid === 'expirationDate' ? 'expiry' : 'code'}`)?.focus();
+      const field =
+        invalid === 'expirationDate'
+          ? 'expiry'
+          : invalid === 'manufactureDate'
+            ? 'manufacture'
+            : 'code';
+      document.getElementById(`${id}-${field}`)?.focus();
       return;
     }
     onAdd(
@@ -609,6 +624,7 @@ function ApprovedProductLotPicker({
         lot: {
           lotCode: result.data.lotCode,
           expirationDate: result.data.expirationDate || null,
+          ...(result.data.manufactureDate && { manufactureDate: result.data.manufactureDate }),
           tradeItemId,
         },
         stockOnHand: 0,
@@ -742,12 +758,16 @@ function ApprovedProductLotPicker({
           </FieldLabel>
           <LotPicker
             items={lotItems}
-            value={hasLotChoice ? (shownLot?.value ?? selectedLot) : null}
-            disabled={disabled || !hasLotChoice}
+            value={showLotValue}
+            disabled={disabled || !lotOptions.length}
             onValueChange={pickLot}
             id={`${id}-lot`}
             required={!noLots || undefined}
-            placeholder={t(lotPlaceholder(!!product, !noLots))}
+            placeholder={t(
+              cards && addingNewLot
+                ? 'stock-events.add-new-lot'
+                : lotPlaceholder(!!product, !noLots),
+            )}
           />
         </Field>
       </div>
@@ -802,10 +822,34 @@ function ApprovedProductLotPicker({
               )}
             </Field>
           </div>
+          <div className={NEW_LOT_SLOT}>
+            <Field spacing="tight" data-invalid={!!errors.manufactureDate || undefined}>
+              <FieldLabel htmlFor={`${id}-manufacture`} id={`${id}-manufacture-label`}>
+                <FieldLabelText label={t('lots.manufacture-date')} />
+              </FieldLabel>
+              <DatePicker
+                size="lg"
+                id={`${id}-manufacture`}
+                calendarDismissKey={calendarDismissKey}
+                clearLabel={t('lots.form.clear-manufacture-date')}
+                describedBy={errors.manufactureDate ? `${id}-manufacture-error` : undefined}
+                disabled={disabled}
+                latest={today}
+                invalid={!!errors.manufactureDate || undefined}
+                onValueChange={(manufactureDate) => setDraft({ ...draft, manufactureDate })}
+                onEnter={add}
+                value={draft.manufactureDate}
+              />
+              {errors.manufactureDate && (
+                <FieldError id={`${id}-manufacture-error`}>{t(errors.manufactureDate)}</FieldError>
+              )}
+            </Field>
+          </div>
         </>
       ) : (
         reserve && (
           <>
+            <div aria-hidden="true" className={NEW_LOT_SPACE} />
             <div aria-hidden="true" className={NEW_LOT_SPACE} />
             <div aria-hidden="true" className={NEW_LOT_SPACE} />
           </>
@@ -961,6 +1005,7 @@ export function ProductLotPickerSkeleton({
       </div>
       {reserve && (
         <>
+          <div aria-hidden="true" className={NEW_LOT_SPACE} />
           <div aria-hidden="true" className={NEW_LOT_SPACE} />
           <div aria-hidden="true" className={NEW_LOT_SPACE} />
         </>

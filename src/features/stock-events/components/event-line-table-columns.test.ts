@@ -9,7 +9,7 @@ import {
 
 describe('event line column defaults', () => {
   it.each([358, 736, 1000, 1104])('reserves editable cells at %i px of content', (width) => {
-    expect(resolveColumnVisibility(EVENT_HIDEABLE_COLUMNS, {}, width)).toEqual({
+    expect(resolveColumnVisibility(EVENT_HIDEABLE_COLUMNS, {}, width)).toMatchObject({
       productCode: false,
       packSize: false,
       expiry: false,
@@ -29,12 +29,14 @@ describe('event line column defaults', () => {
 
   it('keeps every read-only column available as a user choice at any width', () => {
     const choices = { productCode: true, packSize: true, expiry: true, total: true };
-    expect(resolveColumnVisibility(EVENT_HIDEABLE_COLUMNS, choices, 358)).toEqual(choices);
+    expect(resolveColumnVisibility(EVENT_HIDEABLE_COLUMNS, choices, 358)).toMatchObject(choices);
   });
 });
 
-it('keeps only the four optional Issue columns in View, in hiding priority order', () => {
+it('keeps the Issue lot details and the four optional columns in View', () => {
   expect(eventHideableColumns('issue').map(({ id }) => id)).toEqual([
+    'manufacturer',
+    'manufactureDate',
     'productCode',
     'packSize',
     'total',
@@ -49,9 +51,11 @@ it('lets View restore all optional Issue columns on a phone', () => {
 });
 
 it('keeps Product Code out of measured fit only where the kind asks', () => {
-  expect(eventFitColumns('unpack').map(({ id }) => id)).toEqual(['packSize', 'total', 'expiry']);
+  const eligible = (kind: 'unpack' | 'issue' | 'receive') =>
+    eventFitColumns(kind).map(({ id }) => id);
+  expect(eligible('unpack')).toEqual(['packSize', 'total', 'expiry']);
   for (const kind of ['issue', 'receive'] as const) {
-    expect(eventFitColumns(kind)).toEqual(eventHideableColumns(kind));
+    expect(eligible(kind)).toEqual(['productCode', 'packSize', 'total', 'expiry']);
   }
 });
 

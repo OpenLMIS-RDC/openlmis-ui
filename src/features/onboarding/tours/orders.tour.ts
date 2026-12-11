@@ -120,11 +120,6 @@ const shipmentTour: Tour = {
       content: 'onboarding.orders-shipment.summary.content',
     },
     {
-      anchor: TOUR_ANCHORS.orderUnit,
-      title: 'onboarding.orders-shipment.unit.title',
-      content: 'onboarding.orders-shipment.unit.content',
-    },
-    {
       // The lines fill the screen, so the tooltip hangs from the summary just above them.
       anchor: TOUR_ANCHORS.orderSummary,
       spotlight: TOUR_ANCHORS.orderLines,

@@ -43,7 +43,7 @@ type EditLotDialogProps = {
   product: string;
   lines: readonly Pick<EventLine, 'key' | 'lot'>[];
   today: string;
-  onSave: (lot: Pick<NewLot, 'lotCode' | 'expirationDate'>) => void;
+  onSave: (lot: Pick<NewLot, 'lotCode' | 'expirationDate' | 'manufactureDate'>) => void;
 };
 
 export function EditLotDialog({ open, onOpenChange, ...props }: EditLotDialogProps) {
@@ -94,12 +94,20 @@ function EditLotForm({
   );
   const deviceLots = useQuery(deviceNewLotsOptions()).data;
   const form = useAppForm({
-    defaultValues: { lotCode: lot.lotCode, expirationDate: lot.expirationDate ?? '' },
+    defaultValues: {
+      lotCode: lot.lotCode,
+      expirationDate: lot.expirationDate ?? '',
+      manufactureDate: lot.manufactureDate ?? '',
+    },
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
     validators: { onDynamic: editLotSchema({ lot, lineKey, lots, lines, today, deviceLots }) },
     onSubmit: ({ value }) => {
       if (!onDone()) return;
-      onSave({ lotCode: value.lotCode, expirationDate: value.expirationDate || null });
+      onSave({
+        lotCode: value.lotCode,
+        expirationDate: value.expirationDate || null,
+        manufactureDate: value.manufactureDate || null,
+      });
     },
   });
   const lotError = (message: string) => {
@@ -138,6 +146,15 @@ function EditLotForm({
                 />
               )}
             </form.AppField>
+            <form.AppField name="manufactureDate">
+              {(field) => (
+                <field.DateField
+                  clearLabel={t('lots.form.clear-manufacture-date')}
+                  latest={today}
+                  label={t('lots.manufacture-date')}
+                />
+              )}
+            </form.AppField>
           </FieldGroup>
         </FormDialogBody>
         <FormDialogFooter>
@@ -160,6 +177,7 @@ function EditLotSkeleton({ title }: { title: string }) {
         <FieldGroup>
           <FieldSkeleton label={t('stock-events.lot-code')} required />
           <FieldSkeleton label={t('stock-events.expiration-date')} />
+          <FieldSkeleton label={t('lots.manufacture-date')} />
         </FieldGroup>
       </FormDialogBody>
       <FormDialogFooter>

@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next';
+import type { ParseKeys, TFunction } from 'i18next';
 import type { RequisitionTemplate } from '@/features/requisitions/lib/requisition';
 import type { RequisitionStatus } from '@/lib/requisition-status';
 import type { RequisitionColumn } from '@/lib/requisition-template';
@@ -168,20 +168,37 @@ export const hidesSkipped = (
   tab === 'fullSupply' &&
   template.columnsMap.skipped?.option?.optionName === 'hideSkippedLineItems';
 
+type ColumnMessage = 'Label' | 'Description';
+
+export function requisitionColumnText(
+  t: TFunction,
+  name: string,
+  message: ColumnMessage,
+  templateText: string,
+): string {
+  const key = `requisition.column${message}.${name}` as ParseKeys;
+  const text = t(key, { fallbackLng: false, defaultValue: '' });
+  return text && text !== key ? text : templateText;
+}
+
 export function gridColumns(
   template: RequisitionTemplate,
   context: ColumnContext,
   t: TFunction,
 ): GridColumn[] {
-  return compileColumns(template, context).map((column) => ({
-    ...column,
-    label: column.kind === 'packSize' ? t('requisitions.requisition.pack-size') : column.label,
-    definition: column.stockBasedNote
-      ? [column.definition, t('requisitions.adjustments.stock-based-note')]
-          .filter(Boolean)
-          .join(' ')
-      : column.definition,
-  }));
+  return compileColumns(template, context).map((column) => {
+    const definition = requisitionColumnText(t, column.name, 'Description', column.definition);
+    return {
+      ...column,
+      label:
+        column.kind === 'packSize'
+          ? t('requisitions.requisition.pack-size')
+          : requisitionColumnText(t, column.name, 'Label', column.label),
+      definition: column.stockBasedNote
+        ? [definition, t('requisitions.adjustments.stock-based-note')].filter(Boolean).join(' ')
+        : definition,
+    };
+  });
 }
 
 export const columnViewKey = (template?: RequisitionTemplate) =>

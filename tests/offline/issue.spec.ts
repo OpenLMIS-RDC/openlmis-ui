@@ -56,6 +56,8 @@ test('offline Issue retains its destination and queued event through persistent 
     await page.getByRole('textbox', { name: /^Quantity, Fixture Product/ }).fill('5');
     await page.getByRole('combobox', { name: /^Issue To, Fixture Product/ }).click();
     await page.getByRole('option', { name: 'Fixture Ward', exact: true }).click();
+    await page.getByRole('combobox', { name: /^Reason, Fixture Product/ }).click();
+    await page.getByRole('option', { name: 'Transfer Out', exact: true }).click();
     await page.getByRole('button', { name: 'Submit Offline', exact: true }).click();
     await page.getByRole('textbox', { name: 'Signature', exact: true }).fill('Fixture User');
     await page.getByRole('button', { name: 'Confirm', exact: true }).dblclick();

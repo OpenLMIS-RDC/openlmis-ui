@@ -16,6 +16,11 @@ type LotContext = {
 
 const errorKey = (key: ParseKeys) => key;
 
+export const manufactureDateSchema = (today: string) =>
+  dateValue({ optional: true }).pipe(
+    z.string().refine((date) => !date || date <= today, errorKey('stock-events.date-future')),
+  );
+
 const lotFields = (today: string) =>
   z.object({
     lotCode: lotCodeSchema({
@@ -23,6 +28,7 @@ const lotFields = (today: string) =>
       tooLong: 'stock-events.lot-code-too-long',
       invalid: 'stock-events.lot-code-invalid',
     }),
+    manufactureDate: manufactureDateSchema(today),
     expirationDate: dateValue({ optional: true }).pipe(
       z.string().refine((date) => !date || date >= today, errorKey('stock-events.lot-expiry-past')),
     ),
@@ -30,20 +36,23 @@ const lotFields = (today: string) =>
 
 export type NewLotValues = z.infer<ReturnType<typeof lotFields>>;
 
-function draftLotWithOtherExpiry(
+function draftLotDateConflict(
   lines: readonly DraftLine[],
   tradeItemId: string,
-  { lotCode, expirationDate }: NewLotValues,
+  { lotCode, expirationDate, manufactureDate }: NewLotValues,
   exceptKey?: string,
-): boolean {
-  return lines.some(
+) {
+  const match = lines.find(
     ({ key, lot }) =>
       key !== exceptKey &&
       isNewLot(lot) &&
       lot.tradeItemId === tradeItemId &&
       sameLotCode(lot.lotCode, lotCode) &&
-      (lot.expirationDate ?? '') !== expirationDate,
-  );
+      ((lot.expirationDate ?? '') !== expirationDate ||
+        (lot.manufactureDate ?? '') !== manufactureDate),
+  )?.lot;
+  if (!match) return undefined;
+  return (match.expirationDate ?? '') !== expirationDate ? 'expirationDate' : 'manufactureDate';
 }
 
 const existingLot = (lots: readonly LotSummary[], lotCode: string) =>
@@ -81,7 +90,7 @@ export function newLotSchema({
       });
       return;
     }
-    if (draftLotWithOtherExpiry(lines, tradeItemId, values))
+    if (draftLotDateConflict(lines, tradeItemId, values))
       context.addIssue({
         code: 'custom',
         path: ['lotCode'],
@@ -123,12 +132,18 @@ export function editLotSchema({
       });
       return;
     }
-    if (values.lotCode === lot.lotCode) return;
-    if (draftLotWithOtherExpiry(lines, lot.tradeItemId, values, lineKey))
+    const conflictingDate =
+      values.lotCode !== lot.lotCode
+        ? draftLotDateConflict(lines, lot.tradeItemId, values, lineKey)
+        : undefined;
+    if (conflictingDate)
       context.addIssue({
         code: 'custom',
-        path: ['expirationDate'],
-        message: 'stock-events.lot-expiry-conflict',
+        path: [conflictingDate],
+        message:
+          conflictingDate === 'expirationDate'
+            ? 'stock-events.lot-expiry-conflict'
+            : 'stock-events.lot-manufacture-conflict',
       });
   });
 }

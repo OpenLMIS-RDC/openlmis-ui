@@ -4,6 +4,7 @@ import { PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { canOpen, useRouteRightsLookup } from '@/components/app-shell/nav-access';
+import { RdcBrandBanner } from '@/components/app-shell/rdc-brand-banner';
 import { ActionTooltip } from '@/components/shared/action-tooltip';
 import { Button } from '@/components/ui/button';
 import {
@@ -92,6 +93,7 @@ function HomeContent({ userId, username }: { userId: string; username: string })
 
   return (
     <Workspace>
+      <RdcBrandBanner />
       <WorkspaceHeader>
         <WorkspaceHeading>
           <WorkspaceTitle>
@@ -202,6 +204,7 @@ function HomePending() {
 
   return (
     <Workspace>
+      <RdcBrandBanner />
       <WorkspaceHeader>
         <WorkspaceHeading>
           <WorkspaceTitle>{t('home.title')}</WorkspaceTitle>

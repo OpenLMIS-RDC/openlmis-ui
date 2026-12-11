@@ -46,7 +46,7 @@ describe('POD validation', () => {
     ).toEqual({ accepted: POD_ERRORS.required, reason: POD_ERRORS.reasonNotAllowed });
   });
   it('requires an allowed VVM stage for positive accepted on VVM lines, and forbids it at zero', () => {
-    for (const vvm of ['', 'STAGE_3'])
+    for (const vvm of ['', 'STAGE_5'])
       expect(validatePodLine({ ...line, vvm }, { ...shipped, useVvm: true }, 'confirm').vvm).toBe(
         POD_ERRORS.vvmRequired,
       );
@@ -75,17 +75,16 @@ describe('POD validation', () => {
     const fields = { receivedBy: '', deliveredBy: '', receivedDate: '' };
     expect(
       Object.keys(
-        validatePodFooter(fields, 'confirm', 'Pacific/Honolulu', new Date('2026-11-11T01:00:00Z')),
+        validatePodFooter(fields, 'confirm', 'Pacific/Honolulu', {
+          now: new Date('2026-11-11T01:00:00Z'),
+        }),
       ),
     ).toEqual(['deliveredBy', 'receivedBy', 'receivedDate']);
     expect(validatePodFooter(fields, 'save', 'UTC')).toEqual({});
     expect(
-      validatePodFooter(
-        { ...fields, receivedDate: '2026-11-11' },
-        'save',
-        'Pacific/Honolulu',
-        new Date('2026-11-11T01:00:00Z'),
-      ).receivedDate,
+      validatePodFooter({ ...fields, receivedDate: '2026-11-11' }, 'save', 'Pacific/Honolulu', {
+        now: new Date('2026-11-11T01:00:00Z'),
+      }).receivedDate,
     ).toBe(POD_ERRORS.futureDate);
   });
   it('clears dependencies only for valid numbers and never on blank while retyping', () => {

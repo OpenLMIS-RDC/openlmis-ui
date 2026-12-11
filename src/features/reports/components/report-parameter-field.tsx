@@ -2,16 +2,21 @@ import { useStore } from '@tanstack/react-form';
 import { useQuery } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import { TriangleAlertIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo } from 'react';
+import { type Dispatch, type SetStateAction, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOfflineFailure } from '@/components/app-shell/offline-notice';
+import { toDateValue } from '@/components/form/date-value';
 import { withForm } from '@/components/form/form';
 import type { ComboboxFieldItem } from '@/components/form/form-fields';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { reportParameterOptionsOptions } from '@/features/reports/api/queries';
-import { IncompleteLookupError, projectOptions } from '@/features/reports/lib/report-lookups';
+import {
+  choiceText,
+  IncompleteLookupError,
+  projectOptions,
+} from '@/features/reports/lib/report-lookups';
 import type {
   ReportChoiceSource,
   ReportField,
@@ -20,7 +25,18 @@ import type {
 import { isRefused } from '@/lib/http';
 import { reportCaughtError } from '@/lib/report-error';
 
-type FieldProps = { field: ReportField; fields: readonly ReportField[]; userId: string };
+export type ReportSelections = Record<
+  string,
+  { value: string; record: Record<string, unknown> } | undefined
+>;
+
+type FieldProps = {
+  field: ReportField;
+  fields: readonly ReportField[];
+  userId: string;
+  selections: ReportSelections;
+  setSelections: Dispatch<SetStateAction<ReportSelections>>;
+};
 
 const EMPTY: ReportFormValues = {};
 
@@ -37,8 +53,11 @@ const LOOKUP_LOADING_KEYS: Partial<Record<string, ParseKeys>> = {
 export const ReportParameterField = withForm({
   defaultValues: EMPTY,
   props: {} as FieldProps,
-  render: function Render({ form, field: parameter, fields, userId }) {
+  render: function Render({ form, field: parameter, fields, userId, selections, setSelections }) {
     const { t } = useTranslation();
+    const labelKey = `reportParameter.${parameter.name}` as ParseKeys;
+    const localized = t(labelKey, { fallbackLng: false, defaultValue: '' });
+    const label = localized && localized !== labelKey ? localized : parameter.label;
     const description =
       parameter.help === 'geographic-zone'
         ? t('reports.generate.help-geographic-zone')
@@ -58,7 +77,7 @@ export const ReportParameterField = withForm({
           },
         }
       : undefined;
-    const common = { label: parameter.label, required: parameter.required, description };
+    const common = { label, required: parameter.required, description };
 
     if (parameter.kind === 'choice')
       return (
@@ -66,8 +85,10 @@ export const ReportParameterField = withForm({
           form={form}
           field={parameter}
           source={parameter.source}
-          fields={fields}
           userId={userId}
+          selections={selections}
+          setSelections={setSelections}
+          label={label}
           description={description}
           listeners={listeners}
         />
@@ -81,6 +102,7 @@ export const ReportParameterField = withForm({
                 <control.DateField
                   {...common}
                   size="lg"
+                  latest={toDateValue(new Date())}
                   clearLabel={parameter.required ? undefined : t('reports.generate.clear-date')}
                 />
               );
@@ -96,7 +118,7 @@ export const ReportParameterField = withForm({
                   items={items}
                   placeholder={t('reports.generate.select-option')}
                   emptyMessage={t('reports.generate.no-matches')}
-                  clearLabel={t('reports.generate.clear-choice', { name: parameter.label })}
+                  clearLabel={t('reports.generate.clear-choice', { name: label })}
                 />
               );
             }
@@ -111,7 +133,8 @@ export const ReportParameterField = withForm({
   },
 });
 
-type ChoiceProps = FieldProps & {
+type ChoiceProps = Omit<FieldProps, 'fields'> & {
+  label: string;
   source: ReportChoiceSource;
   description?: string;
   listeners?: { onChange: () => void };
@@ -120,59 +143,110 @@ type ChoiceProps = FieldProps & {
 const ReportChoiceField = withForm({
   defaultValues: EMPTY,
   props: {} as ChoiceProps,
-  render: function Render({ form, field, source, fields, userId, description, listeners }) {
+  render: function Render({
+    form,
+    field,
+    source,
+    userId,
+    label,
+    description,
+    listeners,
+    selections,
+    setSelections,
+  }) {
     const { t } = useTranslation();
-    const dependencies = source.type === 'lookup' ? source.dependencies : [];
     const parentValues = useStore(form.store, (state) =>
-      JSON.stringify(dependencies.map(({ parentKey }) => state.values[parentKey] ?? null)),
+      JSON.stringify(
+        source.type === 'lookup'
+          ? source.dependencies.map(({ parentKey }) => state.values[parentKey] ?? null)
+          : [],
+      ),
     );
-    const parents = useMemo(() => JSON.parse(parentValues) as (string | null)[], [parentValues]);
-    const params = useMemo(
-      () =>
-        parents.some((value) => !value)
-          ? null
-          : Object.fromEntries(
-              dependencies.map(({ placeholder }, index) => [placeholder, parents[index] as string]),
-            ),
-      [dependencies, parents],
-    );
+    const params = useMemo(() => {
+      if (source.type !== 'lookup') return {};
+      const values = JSON.parse(parentValues) as (string | null)[];
+      const params: Record<string, string> = {};
+      source.dependencies.forEach(({ parentKey, placeholder, property }, index) => {
+        const value = values[index];
+        if (!value) return;
+        const selected = selections[parentKey];
+        const param =
+          property && selected?.value === value ? choiceText(selected.record[property]) : value;
+        if (param) params[placeholder] = param;
+      });
+      return params;
+    }, [parentValues, selections, source]);
     const lookup = source.type === 'lookup' ? source.lookup : null;
-    const select = useCallback(
-      (items: unknown[]) =>
-        lookup ? projectOptions(items, lookup.valueProperty, lookup.labelProperty) : [],
-      [lookup],
-    );
     const query = useQuery({
-      ...reportParameterOptionsOptions(userId, lookup ?? { method: 'GET', path: '' }, params ?? {}),
-      enabled: Boolean(lookup && params),
-      select,
+      ...reportParameterOptionsOptions(userId, lookup ?? { method: 'GET', path: '' }, params),
+      enabled: Boolean(lookup),
     });
-    const items: readonly ComboboxFieldItem[] =
-      source.type === 'static' ? source.options : (query.data ?? []);
-    const waitingFor = dependencies
-      .filter((_, index) => !parents[index])
-      .map(({ parentKey }) => fields.find((other) => other.key === parentKey)?.label ?? '');
-    const loading = source.type === 'lookup' && Boolean(params) && query.isPending;
+    const records = query.data;
+    const options = useMemo(
+      () =>
+        lookup && records
+          ? projectOptions(records, lookup.valueProperty, lookup.labelProperty)
+          : [],
+      [lookup, records],
+    );
+    const emptyInput =
+      source.type === 'lookup' &&
+      records !== undefined &&
+      options.length === 0 &&
+      source.emptyInput;
+    if (emptyInput) {
+      const props = { label, description, required: field.required, controlSize: 'lg' } as const;
+      return (
+        <form.AppField name={field.key} listeners={listeners}>
+          {(control) =>
+            emptyInput === 'whole-number' ? (
+              <control.NumberField {...props} />
+            ) : (
+              <control.TextField {...props} dir="auto" />
+            )
+          }
+        </form.AppField>
+      );
+    }
+    const items: readonly ComboboxFieldItem[] = source.type === 'static' ? source.options : options;
+    const loading = Boolean(lookup) && query.isPending;
     const loadingKey =
       field.name === 'district'
         ? 'reports.generate.loading-districts'
-        : LOOKUP_LOADING_KEYS[lookup?.path ?? ''];
-    const failed = source.type === 'lookup' && query.isError;
+        : LOOKUP_LOADING_KEYS[lookup?.path.split('?')[0] ?? ''];
+    const failed = Boolean(lookup) && query.isError;
     const unsupported = source.type === 'unsupported';
-    const blocked = unsupported || waitingFor.length > 0 || loading || (failed && !query.data);
+    const blocked = unsupported || loading || (failed && !records);
+
+    const choiceListeners = listeners && {
+      onChange: ({ value }: { value: string | null }) => {
+        if (lookup) {
+          const record =
+            value &&
+            records?.find((item): item is Record<string, unknown> =>
+              Boolean(
+                item &&
+                  typeof item === 'object' &&
+                  choiceText((item as Record<string, unknown>)[lookup.valueProperty]) === value,
+              ),
+            );
+          setSelections((previous) => ({
+            ...previous,
+            [field.key]: value && record ? { value, record } : undefined,
+          }));
+        }
+        listeners.onChange();
+      },
+    };
 
     return (
       <div className="flex flex-col gap-2" data-report-field={field.key}>
-        <form.AppField name={field.key} listeners={listeners}>
+        <form.AppField name={field.key} listeners={choiceListeners}>
           {(control) => (
             <control.ComboboxField
-              label={field.label}
+              label={label}
               required={field.required}
-              description={
-                waitingFor.length > 0
-                  ? t('reports.generate.choose-parent-first', { name: waitingFor.join(', ') })
-                  : description
-              }
+              description={description}
               loading={loading}
               disabled={blocked}
               items={items}
@@ -180,13 +254,13 @@ const ReportChoiceField = withForm({
                 loading
                   ? loadingKey
                     ? t(loadingKey)
-                    : t('reports.generate.loading-field', { name: field.label })
+                    : t('reports.generate.loading-field', { name: label })
                   : !blocked && items.length === 0
                     ? t('reports.generate.no-choices')
                     : t('reports.generate.select-option')
               }
               emptyMessage={t('reports.generate.no-matches')}
-              clearLabel={t('reports.generate.clear-choice', { name: field.label })}
+              clearLabel={t('reports.generate.clear-choice', { name: label })}
               virtualized
               size="lg"
             />
@@ -201,7 +275,7 @@ const ReportChoiceField = withForm({
         )}
         {failed && (
           <LookupError
-            name={field.label}
+            name={label}
             error={query.error}
             pending={query.isFetching}
             retry={() => void query.refetch()}

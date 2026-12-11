@@ -172,6 +172,7 @@ export type LotSummary = {
   id: string;
   lotCode: string;
   expirationDate: string | null;
+  manufactureDate?: string | null;
 };
 
 export type ValidReasonAssignment = {
@@ -184,7 +185,11 @@ export type ValidReasonAssignment = {
 
 export type ValidReasonsFilter = { program: string; facilityType: string };
 
-export type TradeItem = { id: string; gtin?: string | null };
+export type TradeItem = {
+  id: string;
+  gtin?: string | null;
+  manufacturerOfTradeItem?: string | null;
+};
 
 export type ApprovedProduct = {
   id: string;

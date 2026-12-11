@@ -230,7 +230,7 @@ it('reads and scans the Receive catalog offline without consuming a warm server 
   });
   await expect(catalogScanProduct(client, device, 'TRADE')).resolves.toMatchObject({
     type: 'found',
-    product: { orderable, cards: [{ stockOnHand: null }] },
+    product: { orderable, cards: [], newLotTemplate: { orderable, stockOnHand: 0 } },
     productHasLots: false,
   });
   await expect(catalogScanProduct(client, device, 'absent')).resolves.toEqual({

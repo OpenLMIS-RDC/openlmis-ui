@@ -1,6 +1,7 @@
-import { parseEditableDate, toDateValue } from '@/components/form/date-value';
+import { isEditableDateValue, toDateValue } from '@/components/form/date-value';
 import { ORDER_NUMBER_MESSAGES } from '@/features/orders/lib/order-numbers';
 import type { PodFooter, PodLineDraft } from '@/features/orders/lib/pod-types';
+import { VVM_STAGES } from '@/lib/vvm';
 import { toWholeNumber, wholeNumberError } from '@/lib/whole-number';
 export const POD_ERRORS = {
   required: ORDER_NUMBER_MESSAGES.required,
@@ -11,6 +12,7 @@ export const POD_ERRORS = {
   reasonNotAllowed: 'orders.pod.can-not-specify-reason-for-rejection-if-not-rejecting-anything',
   vvmRequired: 'orders.pod.vvm-status-is-required',
   vvmNotAllowed: 'orders.pod.cannot-select-vvm-status-when-nothing-accepted',
+  beforeShipment: 'orders.pod.received-date-before-shipped-date',
   futureDate: 'orders.pod.received-date-in-future',
   invalidDate: 'orders.pod.invalid-date',
   noShipment: 'orders.pod.no-shipped-quantity',
@@ -53,23 +55,33 @@ export function validatePodLine(
   const returned = returnedQuantity(source.quantityShipped, line.accepted);
   if (returned > 0 && !line.reason) errors.reason = POD_ERRORS.reasonRequired;
   if (returned === 0 && line.reason) errors.reason = POD_ERRORS.reasonNotAllowed;
-  if (source.useVvm && accepted > 0 && !['STAGE_1', 'STAGE_2'].includes(line.vvm))
+  if (source.useVvm && accepted > 0 && !VVM_STAGES.some((stage) => stage === line.vvm))
     errors.vvm = POD_ERRORS.vvmRequired;
   if (hasAccepted && accepted === 0 && line.vvm) errors.vvm = POD_ERRORS.vvmNotAllowed;
   return errors;
+}
+export function podShippedDay(value: string | null | undefined, timeZone: string) {
+  if (!value) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return isEditableDateValue(value, 'civil') ? value : undefined;
+  const instant = new Date(value);
+  return Number.isNaN(instant.getTime()) ? undefined : toDateValue(instant, timeZone);
 }
 export function validatePodFooter(
   fields: PodFooter,
   mode: PodValidationMode,
   timeZone: string,
-  now = new Date(),
+  { earliest, now = new Date() }: { earliest?: string | undefined; now?: Date } = {},
 ): Partial<Record<keyof PodFooter, PodError>> {
   const errors: Partial<Record<keyof PodFooter, PodError>> = {};
   if (mode === 'confirm')
     for (const key of ['deliveredBy', 'receivedBy', 'receivedDate'] as const)
       if (!fields[key].trim()) errors[key] = POD_ERRORS.required;
   if (fields.receivedDate) {
-    if (!parseEditableDate(fields.receivedDate)) errors.receivedDate = POD_ERRORS.invalidDate;
+    if (!isEditableDateValue(fields.receivedDate, 'civil'))
+      errors.receivedDate = POD_ERRORS.invalidDate;
+    else if (earliest && fields.receivedDate < earliest)
+      errors.receivedDate = POD_ERRORS.beforeShipment;
     else if (fields.receivedDate > toDateValue(now, timeZone))
       errors.receivedDate = POD_ERRORS.futureDate;
   }

@@ -163,6 +163,7 @@ async function fetchBundle(
           id: card.lot.id,
           lotCode: card.lot.lotCode,
           expirationDate: card.lot.expirationDate,
+          manufactureDate: card.lot.manufactureDate,
           tradeItemId: card.lot.tradeItemId,
         }
       : null,

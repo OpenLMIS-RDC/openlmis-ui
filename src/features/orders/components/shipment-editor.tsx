@@ -7,7 +7,6 @@ import { useDeviceWork } from '@/components/app-shell/device-work';
 import { LoadError } from '@/components/app-shell/load-error';
 import { DiscardChangesDialog } from '@/components/display/discard-changes-dialog';
 import { InvalidSubmitDialog } from '@/components/display/invalid-submit-dialog';
-import { QuantityUnitToggle } from '@/components/display/quantity-unit-toggle';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -61,7 +60,6 @@ import type { ShipmentRecord } from '@/features/orders/lib/shipment-types';
 import type { Order } from '@/features/orders/lib/types';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { usePrintReport } from '@/hooks/use-print-report';
-import { useQuantityUnit } from '@/hooks/use-quantity-unit';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { apiErrorText, isSilentApiError } from '@/lib/api-error';
 import { isRefused } from '@/lib/http';
@@ -348,7 +346,6 @@ function ShipmentEditor({
   const invalidTarget = useRef<string | null>(null);
   const leaving = useRef(false);
   const region = useRef<HTMLFormElement>(null);
-  const { unit, setUnit, canSwitch } = useQuantityUnit();
   useEffect(() => {
     for (const line of lines) {
       const key = shipmentFieldKey(line.key);
@@ -492,16 +489,10 @@ function ShipmentEditor({
           onSubmit={(event) => event.preventDefault()}
           className="flex flex-col gap-4"
         >
-          {canSwitch && (
-            <div className="flex justify-end" data-tour={TOUR_ANCHORS.orderUnit}>
-              <QuantityUnitToggle unit={unit} onUnitChange={setUnit} />
-            </div>
-          )}
           <ShipmentGrid
             order={order}
             lines={lines}
             form={form}
-            unit={unit}
             canEdit={access.canEdit}
             disabled={mutation.isPending}
             attempted={attempted}

@@ -78,17 +78,18 @@ it('blocks an empty Generate, then focuses the first invalid field when the dial
   expect(screen.getAllByText('reports.generate.required')).toHaveLength(2);
 });
 
-it('loads periods for the chosen program only, clearing Period and ignoring a late response', async () => {
+it('clears Period and ignores a late response when the program changes', async () => {
   const user = userEvent.setup();
   const late = Promise.withResolvers<unknown[]>();
   vi.mocked(fetchParameterOptions).mockImplementation(async (lookup, params) => {
     if (lookup.path === '/programs') return PROGRAMS;
     if (lookup.path !== '/processingPeriods') return [];
+    if (!params.programId) return [];
     if (params.programId === 'p1') return late.promise;
     return [{ id: 'q2', name: 'February 2026' }];
   });
   await renderForm();
-  expect(screen.getByRole('combobox', { name: 'Period Name' })).toBeDisabled();
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Period Name' })).toBeEnabled());
   await choose(user, 'Program Name', 'Family Planning');
   expect(fetchParameterOptions).toHaveBeenCalledWith(
     expect.objectContaining({ method: 'GET', path: '/processingPeriods' }),
@@ -107,7 +108,10 @@ it('loads periods for the chosen program only, clearing Period and ignoring a la
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: 'Period Name' })).toHaveValue(''),
   );
-  expect(screen.getByRole('combobox', { name: 'Period Name' })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: 'Period Name' })).toHaveAttribute(
+    'placeholder',
+    'reports.generate.no-choices',
+  );
 });
 
 it('sends one exact request on a double Generate and keeps every value when it fails', async () => {
@@ -268,9 +272,9 @@ it.each(['failed', 'loading'])(
     await user.click(screen.getByRole('button', { name: 'dialog.close' }));
     await waitFor(() =>
       expect(
-        screen.getByRole('button', {
-          name: state === 'failed' ? 'error.try-again' : 'reports.generate.submit',
-        }),
+        state === 'failed'
+          ? screen.getByRole('button', { name: 'error.try-again' })
+          : screen.getByRole('combobox', { name: 'Period Name' }),
       ).toHaveFocus(),
     );
     expect(generateReport).not.toHaveBeenCalled();

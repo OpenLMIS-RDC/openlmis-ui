@@ -13,12 +13,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useLotManufacturers } from '@/features/stock-events/hooks/use-lot-manufacturers';
 import { deviceEventDetails } from '@/features/stock-events/lib/device-event-details';
 import {
   COUNTERPARTY,
   EVENT_KINDS,
   type EventKindConfig,
 } from '@/features/stock-events/lib/event-kinds';
+import { lotManufacturer } from '@/features/stock-events/lib/lot-manufacturer';
 import type { DeviceEvent } from '@/features/stock-events/lib/stock-event-sync';
 import { useCardLayout } from '@/hooks/use-card-view';
 import { orEmpty, tableValue } from '@/lib/empty-value';
@@ -31,18 +33,25 @@ export function DeviceEventLines({ event }: { event: DeviceEvent }) {
   const counterparty = config.counterparty === 'none' ? null : COUNTERPARTY[config.counterparty];
   const headers: ParseKeys[] = [
     'offline-events.lot',
+    'lots.manufacture-date',
+    'stock-events.manufacturer',
     'offline-events.quantity',
     ...(config.reasons ? (['offline-events.reason', 'stock-events.reason-comments'] as const) : []),
     ...(counterparty ? [counterparty.column, counterparty.comments] : []),
     'offline-events.occurred-date',
     'stock-events.vvm-status',
   ];
+  const manufacturers = useLotManufacturers(event.lines);
   const lines = deviceEventDetails(event).map((line) => {
     const { item } = line;
     const values: Partial<Record<ParseKeys, string | null | undefined>> = {
       'offline-events.lot':
         line.lotCode ??
         t(line.productHasLots ? 'stock-events.no-lot-defined' : 'stock-events.product-has-no-lots'),
+      'lots.manufacture-date': line.lot?.manufactureDate
+        ? formatDateValue(line.lot.manufactureDate, i18n.language)
+        : undefined,
+      'stock-events.manufacturer': lotManufacturer(manufacturers, line),
       'offline-events.quantity': new Intl.NumberFormat(i18n.language).format(item.quantity),
       'offline-events.reason': line.reason,
       'stock-events.reason-comments': item.reasonFreeText,
@@ -91,7 +100,9 @@ export function DeviceEventLines({ event }: { event: DeviceEvent }) {
                       className={header === 'offline-events.lot' ? 'break-all' : undefined}
                       dir="auto"
                     >
-                      {orEmpty(line.values[index])}
+                      {header === 'stock-events.manufacturer'
+                        ? line.values[index]
+                        : orEmpty(line.values[index])}
                     </span>
                   </EventDetailItem>
                 ))}

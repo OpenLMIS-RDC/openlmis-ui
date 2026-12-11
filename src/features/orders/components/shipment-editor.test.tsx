@@ -42,9 +42,6 @@ vi.mock('@/features/reference-data/api/api', async (original) => ({
   ...(await original<typeof import('@/features/reference-data/api/api')>()),
   fetchLotsByIds: vi.fn(),
 }));
-vi.mock('@/hooks/use-quantity-unit', () => ({
-  useQuantityUnit: () => ({ unit: 'PACKS', canSwitch: false, setUnit: vi.fn() }),
-}));
 const print = vi.hoisted(() => ({ before: undefined as undefined | (() => Promise<boolean>) }));
 vi.mock('@/hooks/use-print-report', () => ({
   usePrintReport: (options: { beforeRequest: () => Promise<boolean> }) => {

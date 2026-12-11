@@ -149,6 +149,12 @@ export async function stub(
       '/api/lots': {
         content: [
           {
+            id: 'product-lot',
+            lotCode: 'MED-LOT',
+            expirationDate: '2099-12-31',
+            tradeItemId: 'trade-product',
+          },
+          {
             id: 'lot-1',
             lotCode: 'LOT-1',
             expirationDate: '2099-12-31',
@@ -170,6 +176,17 @@ export async function stub(
             tags: [],
           },
         },
+        ...(['DEBIT', 'CREDIT'] as const).map((reasonType) => ({
+          hidden: false,
+          reason: {
+            id: `transfer-${reasonType.toLowerCase()}`,
+            name: reasonType === 'DEBIT' ? 'Transfer Out' : 'Transfer In',
+            reasonType,
+            reasonCategory: 'TRANSFER',
+            isFreeTextAllowed: false,
+            tags: [],
+          },
+        })),
       ],
     };
     if (ids.inventory) {
@@ -258,7 +275,7 @@ export async function stub(
                   {
                     stockCard: { id: 'card' },
                     orderable: { id: 'product' },
-                    lot: null,
+                    lot: { id: 'product-lot' },
                     stockOnHand: 20,
                   },
                 ],
