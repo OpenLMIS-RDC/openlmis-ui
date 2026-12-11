@@ -4165,6 +4165,8 @@
   "stock-programs.offline-description": "Les données de stock de ce programme ne sont pas téléchargées sur cet appareil. Reconnectez-vous pour les télécharger.",
   "stock-programs.older-download-description": "Les données de cet appareil proviennent d’un ancien téléchargement. Reconnectez-vous pour les télécharger à nouveau.",
   "stock-programs.program": "Programme",
+  "stock-receive.dated-lot-creation-failed": "Impossible de créer le lot {lotCode} avec sa date de fabrication. Vérifiez le code du lot et les dates, puis réessayez.",
+  "stock-receive.dated-lots-connection-required": "Connectez-vous à Internet pour créer les nouveaux lots ayant une date de fabrication, puis soumettez à nouveau.",
   "stock-receive.editor-crumb": "Effectuer Une Réception",
   "stock-receive.editor-description": "Ajoutez les produits reçus, choisissez la provenance, la quantité et la date de chacun, puis soumettez-les ensemble.",
   "stock-receive.editor-title": "{code} - {facility} - {program}",

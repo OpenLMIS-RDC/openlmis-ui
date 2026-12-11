@@ -81,7 +81,10 @@ function NewLotForm({
     },
     onSubmitInvalid: ({ formApi }) => {
       dismissCalendar((key) => key + 1);
-      const invalid = formApi.getFieldMeta('lotCode')?.errors.length ? 'lotCode' : 'expirationDate';
+      const invalid = (['lotCode', 'expirationDate', 'manufactureDate'] as const).find(
+        (field) => formApi.getFieldMeta(field)?.errors.length,
+      );
+      if (!invalid) return;
       document.getElementById(invalid)?.focus();
     },
   });
@@ -124,6 +127,16 @@ function NewLotForm({
                   clearLabel={t('stock-events.clear-expiry-date')}
                   earliest={today}
                   label={t('stock-events.expiry-date')}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="manufactureDate">
+              {(field) => (
+                <field.DateField
+                  calendarDismissKey={calendarDismissKey}
+                  clearLabel={t('lots.form.clear-manufacture-date')}
+                  latest={today}
+                  label={t('lots.manufacture-date')}
                 />
               )}
             </form.AppField>

@@ -46,6 +46,7 @@ export function InventoryEditLotDialog({
       lotId: line.key,
       lotCode: line.newLot?.lotCode ?? '',
       expirationDate: line.newLot?.expirationDate ?? '',
+      manufactureDate: line.newLot?.manufactureDate ?? '',
     },
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
     validators: {
@@ -60,6 +61,7 @@ export function InventoryEditLotDialog({
           ...line.newLot,
           lotCode: value.lotCode.trim(),
           expirationDate: value.expirationDate || null,
+          manufactureDate: value.manufactureDate || null,
         });
     },
   });

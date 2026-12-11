@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { QuantityValue } from '@/components/form/quantity-value';
 import type { Reason } from '@/features/reference-data/lib/types';
+import { manufactureDateSchema } from '@/features/stock-events/lib/new-lot';
 import { inventoryLineKey } from '@/features/stock-events/lib/physical-inventory-lines';
 import type {
   InventoryLine,
@@ -64,6 +65,7 @@ export function inventoryLotSchema(
         )
           ctx.addIssue({ code: 'custom', message: 'physical-inventory.lot-code-duplicate' });
       }),
+    manufactureDate: manufactureDateSchema(today),
     expirationDate: dateValue({ optional: true }).pipe(
       z.string().refine((date) => !date || date >= today, 'physical-inventory.lot-expiry-past'),
     ),

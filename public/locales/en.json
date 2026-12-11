@@ -4101,6 +4101,8 @@
   "stock-programs.offline-description": "Stock data for this program is not downloaded on this device. Reconnect to download it.",
   "stock-programs.older-download-description": "The data on this device is from an older download. Reconnect to download it again.",
   "stock-programs.program": "Program",
+  "stock-receive.dated-lot-creation-failed": "Could not create lot {lotCode} with its manufacture date. Check the lot code and dates, then try again.",
+  "stock-receive.dated-lots-connection-required": "Connect to the internet to create the new lots that have a manufacture date, then submit again.",
   "stock-receive.editor-crumb": "Make Receive",
   "stock-receive.editor-description": "Add the products received, choose where each came from, the quantity and date, then submit them together.",
   "stock-receive.editor-title": "{code} - {facility} - {program}",

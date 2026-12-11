@@ -147,7 +147,13 @@ function AddProductsForm({
   });
   const items = useStore(itemsForm.store, (state) => state.values.items);
   const selection = useAppForm({
-    defaultValues: { productId: '', lotId: '', lotCode: '', expirationDate: '' },
+    defaultValues: {
+      productId: '',
+      lotId: '',
+      lotCode: '',
+      expirationDate: '',
+      manufactureDate: '',
+    },
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
     validators: {
       onDynamic: z
@@ -156,6 +162,7 @@ function AddProductsForm({
           lotId: z.string().min(1, 'stock-events.required'),
           lotCode: z.string(),
           expirationDate: z.string(),
+          manufactureDate: z.string(),
         })
         .superRefine((value, ctx) => {
           if (value.lotId !== NEW) return;
@@ -183,6 +190,7 @@ function AddProductsForm({
               clientId: randomId(),
               lotCode: value.lotCode.trim(),
               expirationDate: value.expirationDate || null,
+              manufactureDate: value.manufactureDate || null,
               tradeItemId: candidate.orderable.identifiers?.tradeItem ?? '',
             }
           : undefined;
@@ -193,7 +201,13 @@ function AddProductsForm({
       );
       if ([...listed, ...items].some((item) => item.key === line.key)) return;
       itemsForm.setFieldValue('items', (current) => [...current, line]);
-      selection.reset({ ...value, lotId: '', lotCode: '', expirationDate: '' });
+      selection.reset({
+        ...value,
+        lotId: '',
+        lotCode: '',
+        expirationDate: '',
+        manufactureDate: '',
+      });
     },
   });
   const picked = useStore(selection.store, (state) => state.values);
@@ -209,6 +223,10 @@ function AddProductsForm({
     ],
     [eligible, available],
   );
+  const manufactureDate = (line: InventoryLine) => {
+    const date = line.newLot?.manufactureDate ?? line.lot?.manufactureDate;
+    return date ? inventoryFormats(i18n.language).date(date) : null;
+  };
   const lotLabel = (line: InventoryLine) =>
     inventoryLotCode(line) ??
     t(
@@ -334,6 +352,7 @@ function AddProductsForm({
                     selection.setFieldValue('lotId', '');
                     selection.setFieldValue('lotCode', '');
                     selection.setFieldValue('expirationDate', '');
+                    selection.setFieldValue('manufactureDate', '');
                   },
                 }}
               >
@@ -421,6 +440,9 @@ function AddProductsForm({
                             )}
                           </bdi>
                         </SettingsItem>
+                        <SettingsItem label={t('lots.manufacture-date')}>
+                          <bdi>{orEmpty(manufactureDate(line))}</bdi>
+                        </SettingsItem>
                         <CardControlRow label={t('physical-inventory.current-stock')}>
                           {quantityField(line, index)}
                         </CardControlRow>
@@ -439,6 +461,7 @@ function AddProductsForm({
                       'stock-events.pack-size',
                       'stock-events.lot-code',
                       'stock-events.expiry-date',
+                      'lots.manufacture-date',
                       'physical-inventory.current-stock',
                       'stock-events.actions',
                     ].map((key) => (
@@ -473,6 +496,9 @@ function AddProductsForm({
                               : null,
                           )}
                         </bdi>
+                      </TableCell>
+                      <TableCell>
+                        <bdi>{tableValue(manufactureDate(line))}</bdi>
                       </TableCell>
                       <TableCell>{quantityField(line, index)}</TableCell>
                       <TableCell>{removeButton(line)}</TableCell>

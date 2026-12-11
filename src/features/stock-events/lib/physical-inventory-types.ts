@@ -1,5 +1,6 @@
 import type { QuantityValue } from '@/components/form/quantity-value';
 import type { LotSummary, Orderable } from '@/features/reference-data/lib/types';
+import type { NewLot } from '@/features/stock-events/lib/types';
 
 export type InventoryScope = { facilityId: string; programId: string };
 export type InventoryAdjustment = {
@@ -41,12 +42,7 @@ export type InventoryLine = InventoryStockLine & {
   vvmStatus: string | null;
   isAdded: boolean;
   justAdded: boolean;
-  newLot?: {
-    clientId: string;
-    lotCode: string;
-    expirationDate: string | null;
-    tradeItemId: string;
-  };
+  newLot?: NewLot & { clientId: string };
 };
 export type InventoryProductGroup = { orderable: Orderable; lines: InventoryLine[] };
 export type InventoryCategoryBand = { category: string; groups: InventoryProductGroup[] };

@@ -4101,6 +4101,8 @@
   "stock-programs.offline-description": "Os dados de stock deste programa não estão transferidos para este dispositivo. Restabeleça a ligação para os transferir.",
   "stock-programs.older-download-description": "Os dados neste dispositivo são de uma transferência anterior. Restabeleça a ligação para os transferir novamente.",
   "stock-programs.program": "Programa",
+  "stock-receive.dated-lot-creation-failed": "Não foi possível criar o lote {lotCode} com a data de fabricação. Verifique o código do lote e as datas e tente novamente.",
+  "stock-receive.dated-lots-connection-required": "Conecte-se à internet para criar os novos lotes com data de fabricação e envie o recebimento novamente.",
   "stock-receive.editor-crumb": "Criar Entrada",
   "stock-receive.editor-description": "Adicione os produtos recebidos, escolha a origem, a quantidade e a data de cada um e submeta-os em conjunto.",
   "stock-receive.editor-title": "{code} - {facility} - {program}",

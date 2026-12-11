@@ -74,7 +74,12 @@ export type EventStockCard = {
   lot: LotSummary | null;
 };
 
-export type NewLot = { lotCode: string; expirationDate: string | null; tradeItemId: string };
+export type NewLot = {
+  lotCode: string;
+  expirationDate: string | null;
+  manufactureDate?: string | null;
+  tradeItemId: string;
+};
 
 export type EventLot = LotSummary | NewLot;
 

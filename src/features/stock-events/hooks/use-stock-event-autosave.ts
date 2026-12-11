@@ -127,6 +127,12 @@ export function useStockEventAutosave(
       if (writer.current) writer.current.retry();
       else setRetryLoad((value) => value + 1);
     },
+    async verifySaved() {
+      clearTimeout(timer.current);
+      const serial = writer.current;
+      if (!serial) throw new Error('The device draft is not ready');
+      await serial.verifySaved();
+    },
     async flush() {
       clearTimeout(timer.current);
       return (await writer.current?.flush()) ?? true;

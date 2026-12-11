@@ -467,7 +467,7 @@ function ApprovedProductLotPicker({
   });
   const [product, setProduct] = useState<ApprovedProductOption | null>(null);
   const [lotValue, setLotValue] = useState<string | null>(null);
-  const [draft, setDraft] = useState({ lotCode: '', expirationDate: '' });
+  const [draft, setDraft] = useState({ lotCode: '', expirationDate: '', manufactureDate: '' });
   const [attempted, setAttempted] = useState(false);
   const [calendarDismissKey, dismissCalendar] = useState(0);
   const [newLotDialog, setNewLotDialog] = useState<{ check: boolean } | null>(null);
@@ -589,7 +589,7 @@ function ApprovedProductLotPicker({
     setProduct(item);
     setLotValue(null);
     setAttempted(false);
-    setDraft({ lotCode: '', expirationDate: '' });
+    setDraft({ lotCode: '', expirationDate: '', manufactureDate: '' });
   };
   const add = () => {
     if (disabled || !product || !pickedLot) return;
@@ -607,7 +607,13 @@ function ApprovedProductLotPicker({
       }
       dismissCalendar((key) => key + 1);
       const invalid = result?.error?.issues[0]?.path[0];
-      document.getElementById(`${id}-${invalid === 'expirationDate' ? 'expiry' : 'code'}`)?.focus();
+      const field =
+        invalid === 'expirationDate'
+          ? 'expiry'
+          : invalid === 'manufactureDate'
+            ? 'manufacture'
+            : 'code';
+      document.getElementById(`${id}-${field}`)?.focus();
       return;
     }
     onAdd(
@@ -616,6 +622,7 @@ function ApprovedProductLotPicker({
         lot: {
           lotCode: result.data.lotCode,
           expirationDate: result.data.expirationDate || null,
+          ...(result.data.manufactureDate && { manufactureDate: result.data.manufactureDate }),
           tradeItemId,
         },
         stockOnHand: 0,
@@ -809,10 +816,34 @@ function ApprovedProductLotPicker({
               )}
             </Field>
           </div>
+          <div className={NEW_LOT_SLOT}>
+            <Field spacing="tight" data-invalid={!!errors.manufactureDate || undefined}>
+              <FieldLabel htmlFor={`${id}-manufacture`} id={`${id}-manufacture-label`}>
+                <FieldLabelText label={t('lots.manufacture-date')} />
+              </FieldLabel>
+              <DatePicker
+                size="lg"
+                id={`${id}-manufacture`}
+                calendarDismissKey={calendarDismissKey}
+                clearLabel={t('lots.form.clear-manufacture-date')}
+                describedBy={errors.manufactureDate ? `${id}-manufacture-error` : undefined}
+                disabled={disabled}
+                latest={today}
+                invalid={!!errors.manufactureDate || undefined}
+                onValueChange={(manufactureDate) => setDraft({ ...draft, manufactureDate })}
+                onEnter={add}
+                value={draft.manufactureDate}
+              />
+              {errors.manufactureDate && (
+                <FieldError id={`${id}-manufacture-error`}>{t(errors.manufactureDate)}</FieldError>
+              )}
+            </Field>
+          </div>
         </>
       ) : (
         reserve && (
           <>
+            <div aria-hidden="true" className={NEW_LOT_SPACE} />
             <div aria-hidden="true" className={NEW_LOT_SPACE} />
             <div aria-hidden="true" className={NEW_LOT_SPACE} />
           </>

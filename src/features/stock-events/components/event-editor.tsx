@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Workspace, WorkspaceContent, WorkspaceFooter } from '@/components/workspace/workspace';
+import { fetchLotsByTradeItems } from '@/features/reference-data/api/api';
 import {
   orderablesByIdsOptions,
   reasonsOptions,
@@ -52,6 +53,7 @@ import {
 } from '@/features/reference-data/api/queries';
 import { productLabel } from '@/features/reference-data/lib/products';
 import type { TradeItem } from '@/features/reference-data/lib/types';
+import { createPhysicalInventoryLot } from '@/features/stock-events/api/physical-inventory-api';
 import {
   deviceNewLotsOptions,
   eventStockCardsOptions,
@@ -117,6 +119,11 @@ import {
 } from '@/features/stock-events/lib/kit-unpack';
 import { filterEventLines, pageOf } from '@/features/stock-events/lib/line-filter';
 import { eventProductOptions, productHasLots } from '@/features/stock-events/lib/products';
+import {
+  hasDatedNewLot,
+  prepareReceiveLots,
+  ReceiveLotCreationError,
+} from '@/features/stock-events/lib/receive-lots';
 import { refusalMessage } from '@/features/stock-events/lib/refusal-message';
 import {
   type ApprovedScanProduct,
@@ -143,8 +150,9 @@ import { useFlag } from '@/lib/feature-flags';
 import type { Gs1Result } from '@/lib/gs1/parse-gs1';
 import { isOfflineError, isRefused } from '@/lib/http';
 import { formatIsolatedList } from '@/lib/isolate-values';
+import { queryKeys } from '@/lib/key-factory';
 import type { DeviceSnapshot } from '@/lib/local-data';
-import { useOnline } from '@/lib/online';
+import { isOnline, useOnline } from '@/lib/online';
 import { reportApiError } from '@/lib/report-error';
 import { revealField } from '@/lib/reveal-field';
 import {
@@ -152,6 +160,7 @@ import {
   isScanExpiryAcknowledged,
 } from '@/lib/scan-expiry-acknowledgements';
 import { type ScanMessage, scanMessage } from '@/lib/scan-messages';
+import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import { resolveScan, type ScanProduct } from '@/lib/stock-scan';
 import type { SearchChange } from '@/lib/table-search';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
@@ -177,6 +186,8 @@ function sameLineLayout(previous: EventLine[], next: EventLine[]) {
     })
   );
 }
+
+class DatedReceiveOffline extends Error {}
 
 export type EventSearch = {
   page?: number | undefined;
@@ -545,8 +556,17 @@ export function EventEditor({
     await form.validate('submit');
     if (mutation.isCurrent()) await form.handleSubmit();
   };
+  const showDatedLotsConnectionError = () =>
+    setFailure({
+      title: 'physical-inventory.submit-offline-title',
+      description: t('stock-receive.dated-lots-connection-required'),
+    });
   const submit = async () => {
     if (!mutation.isCurrent()) return;
+    if (kind === 'receive' && !isOnline() && hasDatedNewLot(form.state.values.lines)) {
+      showDatedLotsConnectionError();
+      return;
+    }
     const saved = await submission.flush();
     if (!mutation.isCurrent()) return;
     if (!saved) {
@@ -617,31 +637,87 @@ export function EventEditor({
     let eventId: string;
     let synced = false;
     let delivery: StockEventDelivery | undefined;
-    const payload = eventPayload({
-      kind,
-      assignments,
-      facilityId,
-      programId,
-      signature,
-      kitReasons: needsKitContents && kitReasons.ok ? kitReasons : undefined,
-      lines: form.state.values.lines,
-    });
+    const payloadFor = (lines: EventLine[]) =>
+      eventPayload({
+        kind,
+        assignments,
+        facilityId,
+        programId,
+        signature,
+        kitReasons: needsKitContents && kitReasons.ok ? kitReasons : undefined,
+        lines,
+      });
+    let payload: ReturnType<typeof eventPayload> | undefined;
+    const send = (lines: EventLine[]) => {
+      payload = payloadFor(lines);
+      return mutation.mutateAsync(payload);
+    };
+    const scope = getSessionScope();
+    const deviceDraft = config.drafts === 'device';
+    const submitReceive = async () => {
+      assertSessionScope(scope);
+      const lines = form.state.values.lines;
+      if (!hasDatedNewLot(lines)) return send(lines);
+      if (!isOnline()) throw new DatedReceiveOffline();
+      if (deviceDraft) await draft.verifySaved();
+      assertSessionScope(scope);
+      const prepared = await prepareReceiveLots(
+        lines,
+        createPhysicalInventoryLot,
+        (tradeItemId) => fetchLotsByTradeItems([tradeItemId]),
+        async (resolved) => {
+          assertSessionScope(scope);
+          queryClient.invalidateQueries({ queryKey: queryKeys.lots.all, refetchType: 'none' });
+          form.setFieldValue('lines', resolved);
+          const saved = await submission.flush();
+          assertSessionScope(scope);
+          if (!saved) throw new Error('The resolved lot was not saved to the draft');
+        },
+      );
+      assertSessionScope(scope);
+      return send(prepared);
+    };
     try {
-      const result = await mutation.mutateAsync(payload);
+      let result: Awaited<ReturnType<typeof mutation.mutateAsync>>;
+      if (kind === 'receive') {
+        setRefreshing(true);
+        const context = deviceDraft
+          ? createStockEventContext({ kind, facilityId, programId })
+          : undefined;
+        result =
+          context && navigator.locks
+            ? await navigator.locks.request(
+                JSON.stringify([context.db.name, kind, facilityId, programId]),
+                submitReceive,
+              )
+            : await submitReceive();
+        if (!mutation.isCurrent()) return;
+      } else {
+        result = await send(form.state.values.lines);
+      }
       eventId = result.eventId;
       synced = result.synced;
       delivery = result.delivery;
     } catch (error) {
       if (!mutation.isCurrent()) return;
-      const failure = submission.failure(error, hadUnknownOutcome);
-      setFailure(failure.alert);
-      setUnknownOutcome(failure.unknown);
+      if (error instanceof DatedReceiveOffline) showDatedLotsConnectionError();
+      else if (error instanceof ReceiveLotCreationError) {
+        reportApiError(error.cause);
+        setFailure({
+          title: config.copy.submitErrorTitle,
+          description: t('stock-receive.dated-lot-creation-failed', { lotCode: error.lotCode }),
+        });
+      } else {
+        const failure = submission.failure(error, hadUnknownOutcome);
+        setFailure(failure.alert);
+        setUnknownOutcome(failure.unknown);
+      }
       setConfirmationOpen(false);
       posting.current = false;
       setRefreshing(false);
       return;
     }
-    if (!mutation.isCurrent()) return;
+    if (!mutation.isCurrent() || !payload) return;
     if (delivery?.kind === 'refused') {
       setRefusal(delivery.error);
       setFailure({

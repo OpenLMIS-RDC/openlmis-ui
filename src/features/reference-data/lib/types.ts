@@ -172,6 +172,7 @@ export type LotSummary = {
   id: string;
   lotCode: string;
   expirationDate: string | null;
+  manufactureDate?: string | null;
 };
 
 export type ValidReasonAssignment = {

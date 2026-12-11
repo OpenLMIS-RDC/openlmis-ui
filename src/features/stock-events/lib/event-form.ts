@@ -235,7 +235,7 @@ export function isNewLot(lot: EventLot | null | undefined): lot is NewLot {
 export function changeEventLot(
   lines: readonly EventLine[],
   key: string,
-  next: Pick<NewLot, 'lotCode' | 'expirationDate'>,
+  next: Pick<NewLot, 'lotCode' | 'expirationDate' | 'manufactureDate'>,
 ): EventLine[] {
   const old = lines.find((line) => line.key === key)?.lot;
   if (!isNewLot(old)) return [...lines];
@@ -243,9 +243,18 @@ export function changeEventLot(
     return lines.map((line) => (line.key === key ? { ...line, lot: { ...old, ...next } } : line));
   return lines.map((line) =>
     isNewLot(line.lot) &&
+    line.lot.tradeItemId === old.tradeItemId &&
     sameLotCode(line.lot.lotCode, old.lotCode) &&
-    line.lot.expirationDate === old.expirationDate
-      ? { ...line, lot: { ...line.lot, expirationDate: next.expirationDate } }
+    line.lot.expirationDate === old.expirationDate &&
+    (line.lot.manufactureDate ?? null) === (old.manufactureDate ?? null)
+      ? {
+          ...line,
+          lot: {
+            ...line.lot,
+            expirationDate: next.expirationDate,
+            ...(next.manufactureDate !== undefined && { manufactureDate: next.manufactureDate }),
+          },
+        }
       : line,
   );
 }

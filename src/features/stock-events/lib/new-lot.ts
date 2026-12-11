@@ -16,6 +16,11 @@ type LotContext = {
 
 const errorKey = (key: ParseKeys) => key;
 
+export const manufactureDateSchema = (today: string) =>
+  dateValue({ optional: true }).pipe(
+    z.string().refine((date) => !date || date <= today, errorKey('stock-events.date-future')),
+  );
+
 const lotFields = (today: string) =>
   z.object({
     lotCode: lotCodeSchema({
@@ -23,6 +28,7 @@ const lotFields = (today: string) =>
       tooLong: 'stock-events.lot-code-too-long',
       invalid: 'stock-events.lot-code-invalid',
     }),
+    manufactureDate: manufactureDateSchema(today),
     expirationDate: dateValue({ optional: true }).pipe(
       z.string().refine((date) => !date || date >= today, errorKey('stock-events.lot-expiry-past')),
     ),
@@ -30,10 +36,10 @@ const lotFields = (today: string) =>
 
 export type NewLotValues = z.infer<ReturnType<typeof lotFields>>;
 
-function draftLotWithOtherExpiry(
+function draftLotWithOtherDates(
   lines: readonly DraftLine[],
   tradeItemId: string,
-  { lotCode, expirationDate }: NewLotValues,
+  { lotCode, expirationDate, manufactureDate }: z.infer<ReturnType<typeof lotFields>>,
   exceptKey?: string,
 ): boolean {
   return lines.some(
@@ -42,7 +48,8 @@ function draftLotWithOtherExpiry(
       isNewLot(lot) &&
       lot.tradeItemId === tradeItemId &&
       sameLotCode(lot.lotCode, lotCode) &&
-      (lot.expirationDate ?? '') !== expirationDate,
+      ((lot.expirationDate ?? '') !== expirationDate ||
+        (lot.manufactureDate ?? '') !== (manufactureDate ?? '')),
   );
 }
 
@@ -81,7 +88,7 @@ export function newLotSchema({
       });
       return;
     }
-    if (draftLotWithOtherExpiry(lines, tradeItemId, values))
+    if (draftLotWithOtherDates(lines, tradeItemId, values))
       context.addIssue({
         code: 'custom',
         path: ['lotCode'],
@@ -124,7 +131,7 @@ export function editLotSchema({
       return;
     }
     if (values.lotCode === lot.lotCode) return;
-    if (draftLotWithOtherExpiry(lines, lot.tradeItemId, values, lineKey))
+    if (draftLotWithOtherDates(lines, lot.tradeItemId, values, lineKey))
       context.addIssue({
         code: 'custom',
         path: ['expirationDate'],
