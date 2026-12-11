@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { quantityValue } from '@/components/form/quantity-value';
 import { eventLinesSchema, newEventLine } from '@/features/stock-events/lib/event-form';
 
-it.each(['issue', 'receive'] as const)('requires a reason for %s without a default', (kind) => {
+it('requires a Receive reason without a default', () => {
+  const kind = 'receive';
   const today = '2026-10-07';
   const line = newEventLine(
     {

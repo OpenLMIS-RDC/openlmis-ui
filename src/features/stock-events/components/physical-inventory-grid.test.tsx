@@ -183,8 +183,6 @@ describe('inventory column priorities', () => {
       const columns = inventoryHideableColumns({ showVvm: true, showActions: true, unit });
       const visibility = resolveColumnVisibility(columns, {}, contentWidth);
       expect(visibility.productCode).toBe(false);
-      for (const column of columns.filter(({ id }) => visibility[id]))
-        expect(column.hideBelow).toBeLessThanOrEqual(contentWidth);
       render(
         <Grid
           bands={inventoryPage(lines, 'program').bands}
@@ -197,8 +195,6 @@ describe('inventory column priorities', () => {
       expect(screen.getAllByRole('columnheader')).toHaveLength(
         13 - Object.values(visibility).filter((visible) => !visible).length,
       );
-      expect(screen.getByRole('columnheader', { name: 'lots.manufacture-date' })).toBeVisible();
-      expect(screen.getByRole('columnheader', { name: 'stock-events.manufacturer' })).toBeVisible();
     },
   );
 

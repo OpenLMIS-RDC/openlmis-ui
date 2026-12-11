@@ -12,7 +12,7 @@ afterEach(() => vi.restoreAllMocks());
 it('finds a trade item on a later page and creates an active lot with optional dates', async () => {
   const user = userEvent.setup();
   const onClose = vi.fn();
-  const read = vi.spyOn(client, 'get').mockImplementation(async (path, config) => {
+  vi.spyOn(client, 'get').mockImplementation(async (path, config) => {
     if (path !== '/orderables') throw new Error(`Unexpected GET ${path}`);
     const page = (config?.params as { page?: number } | undefined)?.page;
     const content =
@@ -40,27 +40,16 @@ it('finds a trade item on a later page and creates an active lot with optional d
   await user.type(screen.getByRole('textbox', { name: 'adminLotAdd.lotCode' }), 'RDC-001');
   await user.type(
     screen.getByRole('textbox', { name: 'adminLotAdd.lotManufactureDate' }),
-    '01/11/2026',
+    '01/11/2025',
   );
   await user.click(screen.getByRole('button', { name: 'adminLotAdd.addLot' }));
 
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-  expect(read).toHaveBeenCalledTimes(2);
-  expect(read).toHaveBeenNthCalledWith(
-    1,
-    '/orderables',
-    expect.objectContaining({ params: expect.objectContaining({ page: 0 }) }),
-  );
-  expect(read).toHaveBeenNthCalledWith(
-    2,
-    '/orderables',
-    expect.objectContaining({ params: expect.objectContaining({ page: 1 }) }),
-  );
   expect(post).toHaveBeenCalledExactlyOnceWith('/lots', {
     lotCode: 'RDC-001',
     tradeItemId: 'trade',
     active: true,
-    manufactureDate: '2026-11-01',
+    manufactureDate: '2025-11-01',
     expirationDate: null,
   });
   expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);

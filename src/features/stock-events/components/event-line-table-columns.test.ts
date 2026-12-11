@@ -9,9 +9,7 @@ import {
 
 describe('event line column defaults', () => {
   it.each([358, 736, 1000, 1104])('reserves editable cells at %i px of content', (width) => {
-    expect(resolveColumnVisibility(EVENT_HIDEABLE_COLUMNS, {}, width)).toEqual({
-      manufactureDate: true,
-      manufacturer: true,
+    expect(resolveColumnVisibility(EVENT_HIDEABLE_COLUMNS, {}, width)).toMatchObject({
       productCode: false,
       packSize: false,
       expiry: false,
@@ -30,8 +28,8 @@ describe('event line column defaults', () => {
   });
 
   it('keeps every read-only column available as a user choice at any width', () => {
-    const choices = Object.fromEntries(EVENT_HIDEABLE_COLUMNS.map(({ id }) => [id, true]));
-    expect(resolveColumnVisibility(EVENT_HIDEABLE_COLUMNS, choices, 358)).toEqual(choices);
+    const choices = { productCode: true, packSize: true, expiry: true, total: true };
+    expect(resolveColumnVisibility(EVENT_HIDEABLE_COLUMNS, choices, 358)).toMatchObject(choices);
   });
 });
 

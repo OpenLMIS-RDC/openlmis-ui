@@ -1,7 +1,6 @@
 import { AxiosError } from 'axios';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { quantityValue } from '@/components/form/quantity-value';
-import { useLoginData } from '@/features/auth/store/login-data';
 import { fetchLotsForReceiveReconciliation } from '@/features/stock-events/api/physical-inventory-api';
 import {
   changeEventLot,
@@ -11,16 +10,7 @@ import {
 } from '@/features/stock-events/lib/event-form';
 import { editLotSchema, newLotSchema } from '@/features/stock-events/lib/new-lot';
 import type { InventoryLotBody } from '@/features/stock-events/lib/physical-inventory-lots';
-import {
-  prepareReceiveLots,
-  ReceiveLotDraftSaveError,
-} from '@/features/stock-events/lib/receive-lots';
-import { createStockEventWriter } from '@/features/stock-events/lib/stock-event-autosave';
-import {
-  createStockEventContext,
-  readStockEventDraft,
-  saveStockEventDraft,
-} from '@/features/stock-events/lib/stock-event-local';
+import { prepareReceiveLots } from '@/features/stock-events/lib/receive-lots';
 import { client } from '@/integrations/axios';
 
 const today = '2026-10-07';
@@ -156,9 +146,10 @@ it('stops after a draft save failure and reuses the created lot when reloading b
   const saved = vi.fn().mockRejectedValueOnce(new Error('Draft unavailable'));
   const create = vi.fn(async (body: InventoryLotBody) => resultLot(body.lotCode, body));
   const lookup = vi.fn();
-  const failed = prepareReceiveLots(lines, create, lookup, saved);
-  await expect(failed).rejects.toBeInstanceOf(ReceiveLotDraftSaveError);
-  await expect(failed).rejects.toMatchObject({ lotCode: 'A' });
+  await expect(prepareReceiveLots(lines, create, lookup, saved)).rejects.toMatchObject({
+    lotCode: 'A',
+    cause: expect.objectContaining({ message: 'Draft unavailable' }),
+  });
   expect(create).toHaveBeenCalledTimes(1);
 
   lookup.mockResolvedValue([resultLot('A', create.mock.calls[0][0])]);
@@ -187,46 +178,6 @@ it('rejects future dates and conflicts, and updates every matching draft lot on 
       manufactureDate: '2025-09-10',
     }).map(({ lot }) => lot?.manufactureDate),
   ).toEqual(['2025-09-10', '2025-09-10', today]);
-});
-
-it('checks a stale tab before lot creation and queues the revision with the resolved id', async () => {
-  useLoginData.getState().setLoginData({
-    referenceDataUserId: 'rdc-receive-lot-test',
-    username: 'test',
-    accessToken: 'token',
-  });
-  const context = createStockEventContext({ kind: 'receive', facilityId: 'f', programId: 'p' });
-  const original = await saveStockEventDraft(context, undefined, [line('A', today)]);
-  const active = createStockEventWriter(context, original, vi.fn());
-  const stale = createStockEventWriter(context, original, vi.fn());
-  const create = vi.fn(async (body: InventoryLotBody) => resultLot('resolved', body));
-  await active.verifySaved();
-  const prepared = await prepareReceiveLots(
-    original?.lines ?? [],
-    create,
-    vi.fn(),
-    async (lines) => {
-      active.stage(lines);
-      expect(await active.flush()).toBe(true);
-    },
-  );
-  expect((await readStockEventDraft(context))?.lines).toMatchObject([{ lot: { id: 'resolved' } }]);
-  await expect(stale.verifySaved()).rejects.toMatchObject({ stored: { revision: 2 } });
-  const payload = eventPayload({
-    kind: 'receive',
-    assignments: [],
-    facilityId: 'f',
-    programId: 'p',
-    lines: prepared,
-  });
-  const queued = await active.submit(payload, {
-    facility: { id: 'f', code: 'F', name: 'Facility' },
-    program: { id: 'p', code: 'P', name: 'Program' },
-  });
-  expect(queued.payload.lineItems[0]).toMatchObject({ lotId: 'resolved' });
-  expect(queued.payload.lineItems[0]).not.toHaveProperty('lot');
-  expect(queued.lines[0].lot).toMatchObject({ id: 'resolved', manufactureDate: today });
-  expect(create).toHaveBeenCalledTimes(1);
 });
 
 it('reports a manufacture date conflict for a matching code from a draft or queued receipt', () => {

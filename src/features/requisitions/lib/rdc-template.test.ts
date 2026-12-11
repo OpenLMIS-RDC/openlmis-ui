@@ -17,10 +17,16 @@ it('uses RDC French column text and the template text in other languages', async
     keySeparator: false,
     nsSeparator: false,
     resources: {
-      en: { translation: { 'requisitions.adjustments.stock-based-note': 'Added automatically.' } },
+      en: {
+        translation: {
+          'requisition.columnLabel.orderable.fullProductName': 'English Product',
+          'requisitions.adjustments.stock-based-note': 'Added automatically.',
+        },
+      },
       fr: {
         translation: {
           'requisition.columnLabel.totalLossesAndAdjustments': 'Total des pertes et ajustements',
+          'requisition.columnDescription.totalLossesAndAdjustments': 'Définition en français.',
           'requisitions.adjustments.stock-based-note': 'Ajout automatique.',
           'requisitions.requisition.pack-size': 'Taille du conditionnement',
         },
@@ -51,7 +57,7 @@ it('uses RDC French column text and the template text in other languages', async
   expect(columns()).toMatchObject([
     {
       label: 'Total des pertes et ajustements',
-      definition: 'Template definition. Ajout automatique.',
+      definition: 'Définition en français. Ajout automatique.',
     },
     { label: 'Template Product', definition: '' },
     { label: 'Taille du conditionnement', definition: '' },

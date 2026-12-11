@@ -90,6 +90,7 @@ vi.mock('@/hooks/use-discard-guard', () => ({
 }));
 vi.mock('@/features/reference-data/api/api', () => ({
   fetchValidReasons: vi.fn().mockResolvedValue([]),
+  fetchTradeItemsByIds: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@/hooks/use-quantity-unit', () => ({
   useQuantityUnit: () => {
@@ -1049,8 +1050,14 @@ it.each([false, true])(
     const user = userEvent.setup();
     const view = setup({ size: 10, page: 1 });
     const added = {
-      orderable: { id: 'C', productCode: 'C', fullProductName: 'C', description: null },
-      lot: null,
+      orderable: {
+        id: 'C',
+        productCode: 'C',
+        fullProductName: 'C',
+        description: null,
+        ...(newLot ? { identifiers: { tradeItem: 'trade' } } : {}),
+      },
+      lot: newLot ? null : { id: 'existing', lotCode: 'Existing Batch', expirationDate: null },
       stockOnHand: null,
     };
     view.client.setQueryData(eligibleInventoryProductsOptions(draft).queryKey, [...stock, added]);
@@ -1059,12 +1066,6 @@ it.each([false, true])(
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('combobox', { name: 'stock-events.product' }));
     await user.click(screen.getByRole('option', { name: 'C' }));
-    await user.click(within(dialog).getByRole('combobox', { name: 'stock-events.lot-code' }));
-    await user.click(
-      screen.getByRole('option', {
-        name: newLot ? 'physical-inventory.add-new-lot' : 'stock-events.no-lot-defined',
-      }),
-    );
     if (newLot)
       await user.type(
         within(dialog).getByRole('textbox', { name: 'physical-inventory.new-lot-code' }),
@@ -1111,16 +1112,14 @@ it('refreshes Add Products after a duplicate lot refusal so the existing lot can
   client.setQueryData(eligibleInventoryProductsOptions(draft).queryKey, [...stock, product]);
 
   await screen.findAllByRole('textbox', { name: 'stock-events.field-of' });
-  const openLotPicker = async () => {
+  const chooseProduct = async () => {
     await user.click(await screen.findByRole('button', { name: 'physical-inventory.add-product' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('combobox', { name: 'stock-events.product' }));
     await user.click(screen.getByRole('option', { name: 'C' }));
-    await user.click(within(dialog).getByRole('combobox', { name: 'stock-events.lot-code' }));
     return dialog;
   };
-  const add = await openLotPicker();
-  await user.click(screen.getByRole('option', { name: 'physical-inventory.add-new-lot' }));
+  const add = await chooseProduct();
   await user.type(
     within(add).getByRole('textbox', { name: 'physical-inventory.new-lot-code' }),
     'New Batch',
@@ -1138,7 +1137,8 @@ it('refreshes Add Products after a duplicate lot refusal so the existing lot can
   await user.click(within(alert).getByRole('button', { name: 'dialog.close' }));
 
   await waitFor(() => expect(fetchEligibleInventoryProducts).toHaveBeenCalledTimes(1));
-  await openLotPicker();
+  const refreshed = await chooseProduct();
+  await user.click(within(refreshed).getByRole('combobox', { name: 'stock-events.lot-code' }));
   expect(await screen.findByRole('option', { name: 'New Batch' })).toBeInTheDocument();
 });
 

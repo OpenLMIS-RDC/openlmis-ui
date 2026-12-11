@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { groupPodLines, shippedDoses } from '@/features/orders/lib/pod-lines';
-import { POD_ERRORS, podShippedDay, validatePodFooter } from '@/features/orders/lib/pod-validation';
+import {
+  POD_ERRORS,
+  podShippedDay,
+  validatePodFooter,
+  validatePodLine,
+} from '@/features/orders/lib/pod-validation';
 
 const timeZone = 'Africa/Kinshasa';
 const now = new Date('2026-11-12T23:30:00Z');
@@ -35,7 +40,7 @@ it('converts known packs and net content to doses, including zero', () => {
   expect(shippedDoses(null, 12)).toBeNull();
 });
 
-it('uses each shipped line’s orderable version, including a line without a lot', () => {
+it('uses each orderable version for doses, including a line without a lot', () => {
   const product = (versionNumber: number, netContent: number) => ({
     id: 'product',
     meta: { versionNumber },
@@ -60,4 +65,14 @@ it('uses each shipped line’s orderable version, including a line without a lot
     [product(1, 10), product(2, 20)],
   );
   expect(group.products[0].lines.map((line) => line.quantityShippedInDoses)).toEqual([30, 60]);
+});
+
+it.each(['STAGE_3', 'STAGE_4'])('accepts RDC VVM %s when confirming a delivery', (vvm) => {
+  expect(
+    validatePodLine(
+      { accepted: '5', reason: '', vvm, notes: '' },
+      { quantityShipped: 5, useVvm: true },
+      'confirm',
+    ),
+  ).toEqual({});
 });

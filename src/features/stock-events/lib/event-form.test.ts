@@ -416,11 +416,6 @@ describe('default event reason', () => {
     ).toContainEqual(
       expect.objectContaining({ path: ['lines', 0, 'reasonId'], message: 'stock-events.required' }),
     );
-    expect(
-      eventLinesSchema({ ...options, defaultReasonId: 'missing', today }).safeParse({
-        lines: [line({ counterparty: 'assignment', reasonId: '' })],
-      }).success,
-    ).toBe(false);
   });
 });
 

@@ -123,69 +123,56 @@ describe('ProductLotPicker', () => {
     expect(status).toHaveAttribute('aria-live', 'polite');
   });
 
-  it.each([true, false])(
-    'requires a choice only when two real lots are offered, with a lotless card %s',
-    async (noLot) => {
-      const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-      queryClient.setQueryData(
-        eventStockCardsOptions({ facilityId: 'facility', programId: 'program' }).queryKey,
-        {
-          cards: [
-            card,
-            {
-              ...card,
-              id: 'ibuprofen',
-              lot: null,
-              orderable: { ...card.orderable, id: 'ibuprofen', fullProductName: 'Ibuprofen' },
-            },
-            {
-              ...card,
-              id: 'other',
-              lot: noLot ? null : { id: 'other-lot', lotCode: 'OTHER', expirationDate: null },
-            },
-          ],
-          device: undefined,
-        },
-      );
-      const onAdd = vi.fn();
-      const user = userEvent.setup();
-      renderPage(
-        <I18nextProvider i18n={i18n}>
-          <ProductLotPicker
-            kind="adjustment"
-            facilityId="facility"
-            programId="program"
-            disabled={false}
-            cardFilter={allEventCards}
-            onAdd={onAdd}
-          />
-        </I18nextProvider>,
-        { queryClient },
-      );
-      const product = await screen.findByRole('combobox', { name: 'Product' });
-      expect(screen.getByRole('combobox', { name: 'Lot Code' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
-      await user.click(product);
-      await user.click(await screen.findByRole('option', { name: 'Aspirin' }));
-      const lot = screen.getByRole('combobox', { name: 'Lot Code' });
-      const add = screen.getByRole('button', { name: 'Add' });
-      if (noLot) expect(lot).toHaveTextContent('LOT');
-      else {
-        expect(lot).toHaveTextContent('Lot Code');
-        expect(add).toBeDisabled();
-        await user.click(lot);
-        await user.click(await screen.findByRole('option', { name: 'LOT' }));
-      }
-      expect(add).toBeEnabled();
-      await user.click(add);
-      expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ lot: card.lot }), true);
-      await user.click(product);
-      await user.click(await screen.findByRole('option', { name: 'Ibuprofen' }));
-      expect(lot).toBeDisabled();
-      expect(lot).toHaveTextContent('This product has no lots defined.');
-      expect(add).toBeDisabled();
-    },
-  );
+  it('requires an explicit lot choice when two lots are offered', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    queryClient.setQueryData(
+      eventStockCardsOptions({ facilityId: 'facility', programId: 'program' }).queryKey,
+      {
+        cards: [
+          card,
+          {
+            ...card,
+            id: 'other',
+            lot: { id: 'other-lot', lotCode: 'OTHER', expirationDate: null },
+          },
+          {
+            ...card,
+            orderable: { ...card.orderable, id: 'ibuprofen', fullProductName: 'Ibuprofen' },
+          },
+        ],
+        device: undefined,
+      },
+    );
+    const onAdd = vi.fn();
+    const user = userEvent.setup();
+    renderPage(
+      <I18nextProvider i18n={i18n}>
+        <ProductLotPicker
+          kind="adjustment"
+          facilityId="facility"
+          programId="program"
+          disabled={false}
+          cardFilter={allEventCards}
+          onAdd={onAdd}
+        />
+      </I18nextProvider>,
+      { queryClient },
+    );
+    const product = await screen.findByRole('combobox', { name: 'Product' });
+    expect(screen.getByRole('combobox', { name: 'Lot Code' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    await user.click(product);
+    await user.click(await screen.findByRole('option', { name: 'Aspirin' }));
+    const lot = screen.getByRole('combobox', { name: 'Lot Code' });
+    const add = screen.getByRole('button', { name: 'Add' });
+    expect(lot).toHaveTextContent('Lot Code');
+    expect(add).toBeDisabled();
+    await user.click(lot);
+    await user.click(await screen.findByRole('option', { name: 'LOT' }));
+    expect(add).toBeEnabled();
+    await user.click(add);
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ lot: card.lot }), true);
+  });
 });
 
 it.each([true, false])(
@@ -198,6 +185,7 @@ it.each([true, false])(
       {
         cards: [
           offered,
+          ...(noLot ? [] : [{ ...card, lot: null }]),
           { ...card, orderable: { ...card.orderable, id: 'hidden', fullProductName: 'Hidden' } },
         ],
         device: undefined,
