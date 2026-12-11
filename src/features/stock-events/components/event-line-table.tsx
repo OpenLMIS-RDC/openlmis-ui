@@ -692,7 +692,7 @@ export function EventLineTable({
                     />
                   )}
                   {measured && id === 'vvm' && (
-                    <SelectSizer labels={[t('vvm.none'), t('vvm.stage-1'), t('vvm.stage-2')]} />
+                    <SelectSizer labels={vvmItems(t).map((item) => item.label)} />
                   )}
                   {id === 'product' && <div className={measured ? 'w-48' : 'w-28'} />}
                   {id === 'lotCode' && (

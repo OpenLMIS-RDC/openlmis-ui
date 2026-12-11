@@ -202,7 +202,7 @@ describe('eventLinesSchema', () => {
       ['lines.0.reasonFreeText', 'stock-events.comments-not-allowed'],
     ]);
   });
-  it('allows optional VVM Stage 1 and 2 only for VVM products, rejecting other stages', () => {
+  it('allows optional VVM stages only for VVM products, rejecting other stages', () => {
     expect(
       issues([
         line(),
@@ -214,7 +214,7 @@ describe('eventLinesSchema', () => {
     expect(issues([line({ useVVM: false, vvmStatus: 'STAGE_1' })])).toEqual([
       ['lines.0.vvmStatus', 'stock-events.vvm-not-allowed'],
     ]);
-    const invalid = { ...line(), vvmStatus: 'STAGE_3' };
+    const invalid = { ...line(), vvmStatus: 'STAGE_5' };
     expect(schema.safeParse({ lines: [invalid] }).error?.issues).toContainEqual(
       expect.objectContaining({
         path: ['lines', 0, 'vvmStatus'],

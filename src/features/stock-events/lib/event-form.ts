@@ -27,6 +27,7 @@ import type {
 } from '@/features/stock-events/lib/types';
 import { sameLotCode } from '@/lib/lot-code';
 import { randomId } from '@/lib/random-id';
+import { VVM_STAGES } from '@/lib/vvm';
 import { MAX_WHOLE_NUMBER, toWholeNumber, wholeNumberText } from '@/lib/whole-number';
 
 const lineFields = z.object({
@@ -45,7 +46,7 @@ const lineFields = z.object({
   reasonFreeText: z.string(),
   quantity: z.object({ doses: z.string(), packs: z.string(), remainder: z.string() }),
   occurredDate: z.string(),
-  vvmStatus: z.enum(['', 'STAGE_1', 'STAGE_2'], { error: 'stock-events.vvm-invalid' }),
+  vvmStatus: z.enum(['', ...VVM_STAGES], { error: 'stock-events.vvm-invalid' }),
 });
 
 export type EventLine = z.infer<typeof lineFields> & { quantity: QuantityValue };

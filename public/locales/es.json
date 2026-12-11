@@ -4016,7 +4016,7 @@
   "stock-events.type-unpack": "Desembalaje",
   "stock-events.unknown-outcome-description": "Compruebe la ficha de existencias antes de volver a enviar. Es posible que el servidor ya haya registrado este movimiento de existencias.",
   "stock-events.unknown-outcome-title": "Resultado del envío desconocido",
-  "stock-events.vvm-invalid": "Seleccione Etapa 1 o Etapa 2",
+  "stock-events.vvm-invalid": "Seleccione una etapa del sensor del vial de vacuna",
   "stock-events.vvm-not-allowed": "Este producto no utiliza VVM",
   "stock-events.vvm-status": "Estado VVM",
   "stock-issue.editor-crumb": "Realizar Salida",
@@ -4762,5 +4762,7 @@
   "valid-assignments.unknown": "Desconocido",
   "vvm.none": "Ninguno",
   "vvm.stage-1": "Etapa 1",
-  "vvm.stage-2": "Etapa 2"
+  "vvm.stage-2": "Etapa 2",
+  "vvm.stage-3": "Etapa 3",
+  "vvm.stage-4": "Etapa 4"
 }

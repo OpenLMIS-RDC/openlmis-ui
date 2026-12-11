@@ -4016,7 +4016,7 @@
   "stock-events.type-unpack": "Unpack",
   "stock-events.unknown-outcome-description": "Check the stock card before submitting again. The server may already have recorded this stock event.",
   "stock-events.unknown-outcome-title": "Submission Outcome Unknown",
-  "stock-events.vvm-invalid": "Choose Stage 1 or Stage 2",
+  "stock-events.vvm-invalid": "Choose a VVM Stage",
   "stock-events.vvm-not-allowed": "This product does not use VVM",
   "stock-events.vvm-status": "VVM Status",
   "stock-issue.editor-crumb": "Make Issue",
@@ -4762,5 +4762,7 @@
   "valid-assignments.unknown": "Unknown",
   "vvm.none": "None",
   "vvm.stage-1": "Stage 1",
-  "vvm.stage-2": "Stage 2"
+  "vvm.stage-2": "Stage 2",
+  "vvm.stage-3": "Stage 3",
+  "vvm.stage-4": "Stage 4"
 }

@@ -4016,7 +4016,7 @@
   "stock-events.type-unpack": "Desembalagem",
   "stock-events.unknown-outcome-description": "Verifique a ficha de stock antes de submeter novamente. O servidor pode já ter registado este movimento de stock.",
   "stock-events.unknown-outcome-title": "Resultado da submissão desconhecido",
-  "stock-events.vvm-invalid": "Escolha Fase 1 ou Fase 2",
+  "stock-events.vvm-invalid": "Escolha uma fase do monitor do frasco de vacina",
   "stock-events.vvm-not-allowed": "Este produto não utiliza VVM",
   "stock-events.vvm-status": "Estado VVM",
   "stock-issue.editor-crumb": "Criar Saída",
@@ -4762,5 +4762,7 @@
   "valid-assignments.unknown": "Desconhecido",
   "vvm.none": "Nenhum",
   "vvm.stage-1": "Fase 1",
-  "vvm.stage-2": "Fase 2"
+  "vvm.stage-2": "Fase 2",
+  "vvm.stage-3": "Fase 3",
+  "vvm.stage-4": "Fase 4"
 }

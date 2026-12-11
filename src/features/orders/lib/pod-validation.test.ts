@@ -46,7 +46,7 @@ describe('POD validation', () => {
     ).toEqual({ accepted: POD_ERRORS.required, reason: POD_ERRORS.reasonNotAllowed });
   });
   it('requires an allowed VVM stage for positive accepted on VVM lines, and forbids it at zero', () => {
-    for (const vvm of ['', 'STAGE_3'])
+    for (const vvm of ['', 'STAGE_5'])
       expect(validatePodLine({ ...line, vvm }, { ...shipped, useVvm: true }, 'confirm').vvm).toBe(
         POD_ERRORS.vvmRequired,
       );

@@ -1,5 +1,6 @@
 import type { LotSummary, Orderable } from '@/features/reference-data/lib/types';
 import type { StockReason } from '@/lib/stock-labels';
+import type { VvmStage } from '@/lib/vvm';
 
 export const EVENT_TYPES = ['issue', 'receive', 'adjustment'] as const;
 export type EventTypeFilter = (typeof EVENT_TYPES)[number];
@@ -91,7 +92,7 @@ export type StockEventLineItem = {
   occurredDate: string;
   reasonId?: string | null;
   reasonFreeText?: string | null;
-  extraData?: { vvmStatus?: 'STAGE_1' | 'STAGE_2' };
+  extraData?: { vvmStatus?: VvmStage };
 };
 
 export type StockEvent = {

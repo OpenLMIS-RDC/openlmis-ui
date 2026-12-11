@@ -4080,7 +4080,7 @@
   "stock-events.type-unpack": "Déconditionnement",
   "stock-events.unknown-outcome-description": "Vérifiez la fiche de stock avant de renvoyer. Le serveur a peut-être déjà enregistré ce mouvement de stock.",
   "stock-events.unknown-outcome-title": "Résultat de l’envoi inconnu",
-  "stock-events.vvm-invalid": "Choisissez le stade 1 ou le stade 2",
+  "stock-events.vvm-invalid": "Choisissez une étape de la PCV",
   "stock-events.vvm-not-allowed": "Ce produit n’utilise pas de VVM",
   "stock-events.vvm-status": "État VVM",
   "stock-issue.editor-crumb": "Effectuer Une Sortie",
@@ -4826,5 +4826,7 @@
   "valid-assignments.unknown": "Inconnu",
   "vvm.none": "Aucun",
   "vvm.stage-1": "Étape 1",
-  "vvm.stage-2": "Étape 2"
+  "vvm.stage-2": "Étape 2",
+  "vvm.stage-3": "Étape 3",
+  "vvm.stage-4": "Étape 4"
 }

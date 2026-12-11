@@ -1,6 +1,7 @@
 import { isEditableDateValue, toDateValue } from '@/components/form/date-value';
 import { ORDER_NUMBER_MESSAGES } from '@/features/orders/lib/order-numbers';
 import type { PodFooter, PodLineDraft } from '@/features/orders/lib/pod-types';
+import { VVM_STAGES } from '@/lib/vvm';
 import { toWholeNumber, wholeNumberError } from '@/lib/whole-number';
 export const POD_ERRORS = {
   required: ORDER_NUMBER_MESSAGES.required,
@@ -54,7 +55,7 @@ export function validatePodLine(
   const returned = returnedQuantity(source.quantityShipped, line.accepted);
   if (returned > 0 && !line.reason) errors.reason = POD_ERRORS.reasonRequired;
   if (returned === 0 && line.reason) errors.reason = POD_ERRORS.reasonNotAllowed;
-  if (source.useVvm && accepted > 0 && !['STAGE_1', 'STAGE_2'].includes(line.vvm))
+  if (source.useVvm && accepted > 0 && !VVM_STAGES.some((stage) => stage === line.vvm))
     errors.vvm = POD_ERRORS.vvmRequired;
   if (hasAccepted && accepted === 0 && line.vvm) errors.vvm = POD_ERRORS.vvmNotAllowed;
   return errors;
