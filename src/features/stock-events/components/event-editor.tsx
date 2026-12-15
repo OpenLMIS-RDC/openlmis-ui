@@ -73,10 +73,12 @@ import { EventArchivedCopies } from '@/features/stock-events/components/event-ar
 import {
   EventLineTable,
   EventLineTableSkeleton,
+} from '@/features/stock-events/components/event-line-table';
+import {
   eventFitColumns,
   eventHideableColumns,
   eventLotDetailColumn,
-} from '@/features/stock-events/components/event-line-table';
+} from '@/features/stock-events/components/event-line-table-columns';
 import {
   EventLineToolbarActions,
   EventLineToolbarControls,
@@ -1365,6 +1367,7 @@ function ReasonsReady({
 type ErrorProps = { error: unknown; reset: () => void };
 
 function lookupError(title: ParseKeys, description: ParseKeys) {
+  // biome-ignore lint/correctness/noComponentHookFactories: each fallback is created once at module level
   return function LookupErrorFallback(props: ErrorProps) {
     return <LookupError {...props} title={title} description={description} />;
   };

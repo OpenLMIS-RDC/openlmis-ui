@@ -58,15 +58,13 @@ function draftLotDateConflict(
 const existingLot = (lots: readonly LotSummary[], lotCode: string) =>
   lots.some((lot) => sameLotCode(lot.lotCode, lotCode));
 
-export function newLotSchema({
-  tradeItemId,
-  lots,
-  lines,
-  today,
-  deviceLots = [],
-}: LotContext & { tradeItemId: string }) {
+function stockLotSchema(
+  { tradeItemId, lots, lines, today, deviceLots = [] }: LotContext & { tradeItemId: string },
+  editing?: { lot: NewLot; lineKey: string },
+) {
   return lotFields(today).superRefine((values, context) => {
-    if (existingLot(lots, values.lotCode)) {
+    const changedCode = values.lotCode !== editing?.lot.lotCode;
+    if (changedCode && existingLot(lots, values.lotCode)) {
       context.addIssue({
         code: 'custom',
         path: ['lotCode'],
@@ -90,60 +88,30 @@ export function newLotSchema({
       });
       return;
     }
-    if (draftLotDateConflict(lines, tradeItemId, values))
+    if (!changedCode) return;
+    const conflictingDate = draftLotDateConflict(lines, tradeItemId, values, editing?.lineKey);
+    if (conflictingDate) {
       context.addIssue({
         code: 'custom',
-        path: ['lotCode'],
-        message: 'stock-events.lot-code-exists',
+        path: [editing ? conflictingDate : 'lotCode'],
+        message: !editing
+          ? 'stock-events.lot-code-exists'
+          : conflictingDate === 'expirationDate'
+            ? 'stock-events.lot-expiry-conflict'
+            : 'stock-events.lot-manufacture-conflict',
       });
+    }
   });
+}
+
+export function newLotSchema(context: LotContext & { tradeItemId: string }) {
+  return stockLotSchema(context);
 }
 
 export function editLotSchema({
   lot,
   lineKey,
-  lots,
-  lines,
-  today,
-  deviceLots = [],
+  ...context
 }: LotContext & { lot: NewLot; lineKey: string }) {
-  return lotFields(today).superRefine((values, context) => {
-    if (values.lotCode !== lot.lotCode && existingLot(lots, values.lotCode)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['lotCode'],
-        message: 'stock-events.lot-code-exists',
-      });
-      return;
-    }
-    const conflict = conflictingDeviceLot(
-      deviceLots,
-      lot.tradeItemId,
-      values.lotCode,
-      values.expirationDate,
-    );
-    if (conflict) {
-      context.addIssue({
-        code: 'custom',
-        path: ['lotCode'],
-        message: conflict.expirationDate
-          ? 'stock-events.lot-code-queued'
-          : 'stock-events.lot-code-queued-no-expiry',
-      });
-      return;
-    }
-    const conflictingDate =
-      values.lotCode !== lot.lotCode
-        ? draftLotDateConflict(lines, lot.tradeItemId, values, lineKey)
-        : undefined;
-    if (conflictingDate)
-      context.addIssue({
-        code: 'custom',
-        path: [conflictingDate],
-        message:
-          conflictingDate === 'expirationDate'
-            ? 'stock-events.lot-expiry-conflict'
-            : 'stock-events.lot-manufacture-conflict',
-      });
-  });
+  return stockLotSchema({ ...context, tradeItemId: lot.tradeItemId }, { lot, lineKey });
 }

@@ -7,7 +7,7 @@ import { DeviceEventLines } from '@/features/stock-events/components/device-even
 import {
   eventFitColumns,
   eventHideableColumns,
-} from '@/features/stock-events/components/event-line-table';
+} from '@/features/stock-events/components/event-line-table-columns';
 import { useLotManufacturers } from '@/features/stock-events/hooks/use-lot-manufacturers';
 import { newEventLine } from '@/features/stock-events/lib/event-form';
 import type { DeviceEvent } from '@/features/stock-events/lib/stock-event-sync';

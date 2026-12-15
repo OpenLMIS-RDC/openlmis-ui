@@ -5,7 +5,7 @@ import {
   eventFitColumns,
   eventHideableColumns,
   usesCompactEventColumns,
-} from '@/features/stock-events/components/event-line-table';
+} from '@/features/stock-events/components/event-line-table-columns';
 
 describe('event line column defaults', () => {
   it.each([358, 736, 1000, 1104])('reserves editable cells at %i px of content', (width) => {
