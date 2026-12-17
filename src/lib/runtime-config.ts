@@ -5,6 +5,7 @@ type RuntimeConfig = {
   supersetUrl?: string;
   googleAnalyticsGa4Tag?: string;
   legacySupersetUrl?: string;
+  legacyUiUrl?: string;
   defaultIssueReasonId?: string;
   defaultReceiveReasonId?: string;
   kitUnpackReasonId?: string;
@@ -56,6 +57,7 @@ export async function loadRuntimeConfig(): Promise<void> {
       supersetUrl,
       legacySupersetUrl,
       googleAnalyticsGa4Tag,
+      legacyUiUrl,
     } = parsed as Record<string, unknown>;
     useRuntimeConfigStore.setState({
       reportingModules: asString(reportingModules)
@@ -65,6 +67,7 @@ export async function loadRuntimeConfig(): Promise<void> {
       supersetUrl: asString(supersetUrl),
       legacySupersetUrl: asString(legacySupersetUrl),
       googleAnalyticsGa4Tag: asString(googleAnalyticsGa4Tag),
+      legacyUiUrl: asString(legacyUiUrl),
       defaultIssueReasonId: asString(defaultIssueReasonId),
       defaultReceiveReasonId: asString(defaultReceiveReasonId),
       kitUnpackReasonId: asString(kitUnpackReasonId),
@@ -104,6 +107,11 @@ export function getReportingModules(): string[] {
 export function getSupersetUrl(mode: 'embedded' | 'legacy'): string | undefined {
   const { supersetUrl, legacySupersetUrl } = useRuntimeConfigStore.getState();
   return mode === 'legacy' ? (legacySupersetUrl ?? supersetUrl) : supersetUrl;
+}
+
+export function useLegacyUiUrl(): string | undefined {
+  const configured = useRuntimeConfigStore((state) => state.legacyUiUrl);
+  return configured || asString(import.meta.env.VITE_LEGACY_UI_URL);
 }
 
 export function useDeploymentFlags(): Record<string, unknown> {
