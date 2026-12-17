@@ -4,9 +4,11 @@ type AnalyticsWindow = Window & {
 };
 
 const SCRIPT_ID = 'openlmis-google-analytics';
+const RESET_LINK = /\/reset-password\/|^#!\/resetPassword\//;
 
 export function loadGoogleAnalytics(tag: string | undefined) {
   if (!tag?.startsWith('G-') || document.getElementById(SCRIPT_ID)) return;
+  if (RESET_LINK.test(window.location.pathname) || RESET_LINK.test(window.location.hash)) return;
 
   const analytics: AnalyticsWindow = window;
   analytics.dataLayer ??= [];
