@@ -51,3 +51,11 @@ it.each([
   window.history.replaceState(null, '', start);
   expect(document.querySelector(selector)).toBeNull();
 });
+
+it('loads on a sign-in page that redirects to an ordinary page', () => {
+  const start = window.location.href;
+  window.history.replaceState(null, '', '/v2/login?redirect=%252Fhome');
+  loadGoogleAnalytics('G-RDC123');
+  window.history.replaceState(null, '', start);
+  expect(document.querySelector(selector)).not.toBeNull();
+});
