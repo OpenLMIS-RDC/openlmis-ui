@@ -43,6 +43,7 @@ it.each([
   '/v2/Reset-Password/0b7c3f1e-1111-4222-8333-444455556666',
   '/v2/reset%2Dpassword/0b7c3f1e-1111-4222-8333-444455556666',
   '/v2/login?redirect=%2Freset-password%2F0b7c3f1e-1111-4222-8333-444455556666',
+  '/v2/login?redirect=%2Fv2%2Freset%252Dpassword%2F0b7c3f1e-1111-4222-8333-444455556666',
 ])('stays off when a password reset link opens the app: %s', (url) => {
   const start = window.location.href;
   window.history.replaceState(null, '', url);

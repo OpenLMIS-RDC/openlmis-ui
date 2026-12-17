@@ -29,10 +29,14 @@ export function loadGoogleAnalytics(tag: string | undefined) {
 }
 
 function opensResetLink() {
-  const url = window.location.href;
+  let url = window.location.href;
   try {
-    return RESET_LINK.test(decodeURIComponent(url));
-  } catch {
-    return true;
-  }
+    for (let round = 0; round < 5; round++) {
+      if (RESET_LINK.test(url)) return true;
+      const decoded = decodeURIComponent(url);
+      if (decoded === url) return false;
+      url = decoded;
+    }
+  } catch {}
+  return true;
 }
