@@ -4,11 +4,11 @@ type AnalyticsWindow = Window & {
 };
 
 const SCRIPT_ID = 'openlmis-google-analytics';
-const RESET_LINK = /\/reset-password\/|^#!\/resetPassword\//;
+const RESET_LINK = /\/reset-?password\//i;
 
 export function loadGoogleAnalytics(tag: string | undefined) {
   if (!tag?.startsWith('G-') || document.getElementById(SCRIPT_ID)) return;
-  if (RESET_LINK.test(window.location.pathname) || RESET_LINK.test(window.location.hash)) return;
+  if (opensResetLink()) return;
 
   const analytics: AnalyticsWindow = window;
   analytics.dataLayer ??= [];
@@ -26,4 +26,13 @@ export function loadGoogleAnalytics(tag: string | undefined) {
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(tag)}`;
   document.head.append(script);
+}
+
+function opensResetLink() {
+  const url = window.location.href;
+  try {
+    return RESET_LINK.test(decodeURIComponent(url));
+  } catch {
+    return true;
+  }
 }

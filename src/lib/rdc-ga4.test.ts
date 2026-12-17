@@ -40,6 +40,9 @@ it('ignores a non-GA4 tag and initializes an opt-in runtime tag once', async () 
 it.each([
   '/v2/reset-password/0b7c3f1e-1111-4222-8333-444455556666',
   '/v2/#!/resetPassword/0b7c3f1e-1111-4222-8333-444455556666',
+  '/v2/Reset-Password/0b7c3f1e-1111-4222-8333-444455556666',
+  '/v2/reset%2Dpassword/0b7c3f1e-1111-4222-8333-444455556666',
+  '/v2/login?redirect=%2Freset-password%2F0b7c3f1e-1111-4222-8333-444455556666',
 ])('stays off when a password reset link opens the app: %s', (url) => {
   const start = window.location.href;
   window.history.replaceState(null, '', url);
